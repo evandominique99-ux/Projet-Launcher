@@ -1,5 +1,5 @@
-// Page d'accueil, comme la maquette : un grand cadre ouvert sur le paysage de Misty (le fond de la
-// fenêtre), le logo MISTY au milieu et la dernière news dans une petite pastille en bas. Sur
+// Page d'accueil : un grand cadre ouvert sur le paysage (le fond de la fenêtre), le logo au milieu
+// et le mode de jeu (Serveur ou Solo) dans une petite pastille en bas. Sur
 // l'onglet Skin, le studio. Les onglets sont dans la tuile du haut, le lancement dans la barre du
 // bas (dock.slint).
 
@@ -8,11 +8,11 @@ import { HomeState, AppState } from "state.slint";
 import { Icon, PixelLabel, OutlinedText } from "widgets.slint";
 import { SkinState, SkinPanel } from "skin.slint";
 
-/// La news affichée : un point, « Nouveautés », son titre et sa date, une flèche. Un clic l'ouvre ;
-/// les petites flèches passent à la précédente ou à la suivante.
-component PastilleNews inherits Rectangle {
-    property <int> n: clamp(HomeState.news-index, 0, max(0, HomeState.news-items.length - 1));
+/// Le mode de jeu : Serveur (compte serveur connecté) ou Solo (hors ligne), et le pseudo. Un clic
+/// rouvre l'écran d'entrée pour changer.
+component PastilleMode inherits Rectangle {
     property <bool> survol: zone.has-hover;
+    property <color> couleur: HomeState.serveur-actif ? Theme.accent : Theme.green-dark;
     height: 48px;
     width: contenu.preferred-width;
     border-radius: 8px;
@@ -22,11 +22,11 @@ component PastilleNews inherits Rectangle {
     animate border-color { duration: Theme.fast; }
     zone := TouchArea {
         mouse-cursor: pointer;
-        clicked => { HomeState.news-open(root.n); }
+        clicked => { AppState.open-account-choice(); }
     }
     contenu := HorizontalLayout {
         padding-left: 16px;
-        padding-right: 8px;
+        padding-right: 14px;
         spacing: 12px;
         VerticalLayout {
             alignment: center;
@@ -34,77 +34,14 @@ component PastilleNews inherits Rectangle {
                 width: 8px;
                 height: 8px;
                 border-radius: 4px;
-                background: Theme.accent;
-            }
-        }
-        VerticalLayout {
-            alignment: center;
-            spacing: 1px;
-            PixelLabel {
-                text: Tr.t("Home_News") + (HomeState.news-items[root.n].date != "" ? "  ·  " + HomeState.news-items[root.n].date : "");
-                font-size: 11px;
-                color: Theme.accent;
-            }
-            Text {
-                text: HomeState.news-items[root.n].title;
-                font-size: 14px;
-                font-weight: 700;
-                color: Theme.navy;
-                max-width: 320px;
-                overflow: elide;
-            }
-        }
-        // précédente / suivante
-        if HomeState.news-items.length > 1: HorizontalLayout {
-            spacing: 2px;
-            for sens[k] in [-1, 1]: Rectangle {
-                width: 30px;
-                height: 30px;
-                y: 9px;
-                border-radius: 6px;
-                background: zf.has-hover ? Theme.glass-hover : transparent;
-                Icon {
-                    text: sens < 0 ? "\u{E76B}" : "\u{E76C}";
-                    font-size: 10px;
-                    color: Theme.text-muted;
-                }
-                zf := TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => {
-                        HomeState.news-index = Math.mod(root.n + sens + HomeState.news-items.length, HomeState.news-items.length);
-                    }
-                }
-            }
-        }
-    }
-}
-
-/// Joueurs Mistly en ligne : un point vert qui pulse, « En ligne », le nombre et ceux en jeu.
-component PastilleEnLigne inherits Rectangle {
-    height: 48px;
-    width: contenu.preferred-width;
-    border-radius: 8px;
-    background: Theme.dark ? #0A0F1DCC : #FFFFFFD9;
-    border-width: 1px;
-    border-color: Theme.glass-border;
-    contenu := HorizontalLayout {
-        padding-left: 16px;
-        padding-right: 18px;
-        spacing: 12px;
-        VerticalLayout {
-            alignment: center;
-            Rectangle {
-                width: 8px;
-                height: 8px;
-                border-radius: 4px;
-                background: #1DE062;
-                // halo qui pulse doucement
-                Rectangle {
+                background: root.couleur;
+                // halo qui pulse doucement (connecté au serveur)
+                if HomeState.serveur-actif: Rectangle {
                     property <float> t: Math.mod(AppState.temps / 2000ms, 1);
                     width: 8px + 10px * self.t;
                     height: self.width;
                     border-radius: self.width / 2;
-                    background: #1DE062;
+                    background: root.couleur;
                     opacity: 0.45 * (1 - self.t);
                 }
             }
@@ -113,17 +50,73 @@ component PastilleEnLigne inherits Rectangle {
             alignment: center;
             spacing: 1px;
             PixelLabel {
-                text: Tr.t("Home_EnLigne");
+                text: HomeState.serveur-actif ? Tr.t("Home_Mode_Serveur") : Tr.t("Home_Mode_Solo");
                 font-size: 11px;
-                color: Theme.green-dark;
+                color: root.couleur;
             }
             Text {
-                text: HomeState.online-count + " " + (HomeState.online-count == 1 ? Tr.t("Home_Joueur") : Tr.t("Home_Joueurs"))
-                    + (HomeState.online-playing > 0 ? "  ·  " + HomeState.online-playing + " " + Tr.t("Home_EnJeu") : "");
+                text: HomeState.player-name;
                 font-size: 14px;
                 font-weight: 700;
                 color: Theme.navy;
+                max-width: 260px;
+                overflow: elide;
             }
+        }
+        VerticalLayout {
+            alignment: center;
+            Text {
+                text: Tr.t("Home_Mode_Changer");
+                font-size: 12px;
+                font-weight: 600;
+                color: root.survol ? Theme.accent : Theme.text-muted;
+            }
+        }
+    }
+}
+
+/// La carte « Boutique » de l'accueil : le Club et les bundles exclusifs, un clic ouvre la page
+/// Soutenir du site. Un liseré doré qui brille doucement attire l'œil sans gêner.
+component CarteBoutique inherits Rectangle {
+    property <bool> survol: zone.has-hover;
+    property <float> t: Math.mod(AppState.temps / 3000ms, 1);
+    width: 300px;
+    height: contenu.preferred-height;
+    border-radius: 8px;
+    background: Theme.dark ? #0A0F1DE0 : #FFFFFFE6;
+    border-width: 1px;
+    border-color: root.survol ? #F2C14E : #F2C14E.with-alpha(0.45 + 0.35 * (0.5 + 0.5 * Math.sin(root.t * 360deg)));
+    animate border-color { duration: Theme.fast; }
+    zone := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { HomeState.ouvrir-boutique(); }
+    }
+    contenu := VerticalLayout {
+        padding: 14px;
+        spacing: 5px;
+        PixelLabel {
+            text: Tr.t("Home_Boutique_Sur");
+            font-size: 11px;
+            color: #F2C14E;
+        }
+        Text {
+            text: Tr.t("Home_Boutique_Titre");
+            font-size: 15px;
+            font-weight: 800;
+            color: Theme.navy;
+            wrap: word-wrap;
+        }
+        Text {
+            text: Tr.t("Home_Boutique_Texte");
+            font-size: 12px;
+            color: Theme.text-muted;
+            wrap: word-wrap;
+        }
+        Text {
+            text: Tr.t("Home_Boutique_Bouton");
+            font-size: 12.5px;
+            font-weight: 700;
+            color: root.survol ? #F2C14E : Theme.accent;
         }
     }
 }
@@ -167,10 +160,11 @@ export component HomePage inherits Rectangle {
             HorizontalLayout {
                 alignment: center;
                 OutlinedText {
-                    text: "PROJET";
-                    font-size: min(140px, root.width / 6.5);
-                    thickness: 6px;
-                    depth: 9px;
+                    text: "SPARNACRAFT";
+                    // 11 lettres : la taille suit la largeur pour tenir dans le cadre
+                    font-size: min(110px, root.width / 13);
+                    thickness: 5px;
+                    depth: 7px;
                 }
             }
             HorizontalLayout {
@@ -183,15 +177,18 @@ export component HomePage inherits Rectangle {
                 }
             }
         }
-        // en bas à gauche : la dernière news, puis les joueurs en ligne
+        // en bas à gauche : le mode de jeu (Serveur ou Solo) et le pseudo
         HorizontalLayout {
             x: 20px;
             y: parent.height - self.height - 20px;
             width: self.preferred-width;
             height: 48px;
-            spacing: 10px;
-            if HomeState.news-items.length > 0: PastilleNews { }
-            if HomeState.online-count >= 0: PastilleEnLigne { }
+            PastilleMode { }
+        }
+        // en bas à droite : la boutique (le Club, les bundles exclusifs)
+        CarteBoutique {
+            x: parent.width - self.width - 20px;
+            y: parent.height - self.height - 20px;
         }
     }
 

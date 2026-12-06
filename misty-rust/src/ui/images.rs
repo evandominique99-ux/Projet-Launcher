@@ -50,9 +50,9 @@ pub fn decoder(octets: &[u8], max: u32) -> Option<SharedPixelBuffer<Rgba8Pixel>>
     Some(tampon(&img.to_rgba8()))
 }
 
-/// Logo de l'écran de chargement, comme celui de Misty Client (MistyLoading.java) : le nuage en
-/// pixel art (20 × 13, chaque pixel en fait 2) puis « MISTLY » dans une police 5 × 7 avec son
-/// ombre. Une unité = un pixel du logo : 40 × 40, affiché agrandi sans lissage.
+/// Logo de l'écran de chargement : le nuage en pixel art (20 × 13, chaque pixel en fait 2) puis
+/// « SPARNACRAFT » dans une police 5 × 7 avec son ombre. Une unité = un pixel du logo : 68 × 40,
+/// affiché agrandi sans lissage.
 pub fn logo_chargement() -> Image {
     const NUAGE: [&str; 13] = [
         ".......#####........",
@@ -69,30 +69,33 @@ pub fn logo_chargement() -> Image {
         "..########..######..",
         "....................",
     ];
-    // M I S T L Y
-    const LETTRES: [&str; 6] = [
-        "10001110111010110001100011000110001",
-        "11111001000010000100001000010011111",
-        "01111100001000001110000010000111110",
-        "11111001000010000100001000010000100",
-        "10000100001000010000100001000011111",
-        "10001100010101000100001000010000100",
-    ];
+    // les lettres (5 × 7, ligne par ligne)
+    const S: &str = "01111100001000001110000010000111110";
+    const P: &str = "11110100011000111110100001000010000";
+    const A: &str = "01110100011000111111100011000110001";
+    const R: &str = "11110100011000111110101001001010001";
+    const N: &str = "10001110011010110011100011000110001";
+    const C: &str = "01111100001000010000100001000001111";
+    const F: &str = "11111100001000011110100001000010000";
+    const T: &str = "11111001000010000100001000010000100";
+    const LETTRES: [&str; 11] = [S, P, A, R, N, A, C, R, A, F, T];
+    const LARGEUR: u32 = 68;
     let (blanc, ligne, ardoise) = (image::Rgba([255, 255, 255, 255]), image::Rgba([0xDC, 0xE6, 0xFF, 255]), image::Rgba([0x3C, 0x54, 0x86, 255]));
-    let mut img = image::RgbaImage::new(40, 40);
+    let mut img = image::RgbaImage::new(LARGEUR, 40);
+    let nuage_x = (LARGEUR - 40) / 2;
     for (rang, motif) in NUAGE.iter().enumerate() {
         for (col, c) in motif.chars().enumerate() {
             if c == '#' {
                 let couleur = if rang > 10 { ligne } else { blanc };
                 for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                    img.put_pixel(col as u32 * 2 + dx, rang as u32 * 2 + dy, couleur);
+                    img.put_pixel(nuage_x + col as u32 * 2 + dx, rang as u32 * 2 + dy, couleur);
                 }
             }
         }
     }
-    // nom centré sous le nuage : 6 lettres de 5 unités, 1 d'écart (35 de large, plus l'ombre),
-    // 6 unités plus bas ; ombre puis pixel, dans le même ordre que le client
-    let (x0, y0) = (2u32, 26 + 6);
+    // nom centré sous le nuage : 11 lettres de 5 unités, 1 d'écart (65 de large, plus l'ombre),
+    // 6 unités plus bas ; ombre puis pixel
+    let (x0, y0) = ((LARGEUR - 66) / 2, 26 + 6);
     for (l, lettre) in LETTRES.iter().enumerate() {
         for (i, c) in lettre.chars().enumerate() {
             if c == '1' {

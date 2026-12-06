@@ -663,14 +663,14 @@ export component SettingsModal inherits Rectangle {
     property <int> cat: root.section == 8 ? 0 : root.section == 3 ? 2 : root.section;
     property <[{ s: int, icon: string, cle: string, sous: string }]> onglets: [
         { s: 0, icon: "\u{E771}", cle: "Param_Apparence", sous: "Param_Apparence_Sous" },
-        { s: 1, icon: "\u{E774}", cle: "Param_Langue", sous: "Param_Langue_Sous" },
-        { s: 2, icon: "\u{E77B}", cle: "Param_Comptes", sous: "Param_Microsoft_Sous" },
+        { s: 2, icon: "\u{E77B}", cle: "Param_Comptes", sous: "Param_Comptes_Sous" },
         { s: 4, icon: "\u{E9D9}", cle: "Param_Memoire", sous: "Param_Memoire_Sous" },
         { s: 5, icon: "\u{E9E9}", cle: "Param_Comportement", sous: "Param_Comportement_Sous" },
         { s: 6, icon: "\u{EDA2}", cle: "Param_Ressources", sous: "Param_Ressources_Sous" },
         { s: 7, icon: "\u{E90F}", cle: "Param_Depannage", sous: "Param_Depannage_Sous" },
     ];
-    property <int> onglet-actif: root.cat == 0 ? 0 : root.cat == 1 ? 1 : root.cat == 2 ? 2 : root.cat == 4 ? 3 : root.cat == 5 ? 4 : root.cat == 6 ? 5 : 6;
+    // (la langue n'est plus proposée : le launcher est en français)
+    property <int> onglet-actif: root.cat == 0 ? 0 : root.cat == 2 ? 1 : root.cat == 4 ? 2 : root.cat == 5 ? 3 : root.cat == 6 ? 4 : 5;
 
     opacity: root.ouvert ? 1 : 0;
     visible: self.opacity > 0.01;
@@ -918,7 +918,6 @@ export component SettingsModal inherits Rectangle {
                                     LigneOnglet { icon: "\u{E80F}"; titre: Tr.t("Onglet_Jouer"); texte: Tr.t("Param_Barre_Toujours"); verrouille: true; checked: true; }
                                     LigneOnglet { icon: "\u{E77B}"; titre: Tr.t("Onglet_Skin"); checked: AppState.nav-skin; toggled(v) => { SettingsState.sidebar-toggled("skin", v); } }
                                     LigneOnglet { icon: "\u{E8F1}"; titre: Tr.t("Onglet_Profils"); checked: AppState.nav-profils; toggled(v) => { SettingsState.sidebar-toggled("profils", v); } }
-                                    LigneOnglet { icon: "\u{E81C}"; titre: Tr.t("Onglet_Notes"); checked: AppState.nav-notes; toggled(v) => { SettingsState.sidebar-toggled("notes", v); } }
                                 }
                                 VerticalLayout {
                                     horizontal-stretch: 1;
@@ -926,6 +925,7 @@ export component SettingsModal inherits Rectangle {
                                     LigneOnglet { icon: "\u{E790}"; titre: Tr.t("Onglet_Packs"); checked: AppState.nav-packs; toggled(v) => { SettingsState.sidebar-toggled("packs", v); } }
                                     LigneOnglet { icon: "\u{E716}"; titre: Tr.t("Onglet_Amis"); checked: AppState.nav-amis; toggled(v) => { SettingsState.sidebar-toggled("amis", v); } }
                                     LigneOnglet { icon: "\u{E8B7}"; titre: Tr.t("Nav_Dossier"); checked: AppState.nav-dossier; toggled(v) => { SettingsState.sidebar-toggled("dossier", v); } }
+                                    LigneOnglet { icon: "\u{E756}"; titre: Tr.t("Param_Barre_Logs"); checked: AppState.nav-logs; toggled(v) => { SettingsState.sidebar-toggled("logs", v); } }
                                     LigneOnglet { icon: "\u{E713}"; titre: Tr.t("Nav_Options"); texte: Tr.t("Param_Barre_Toujours"); verrouille: true; checked: true; }
                                 }
                             }
@@ -959,43 +959,56 @@ export component SettingsModal inherits Rectangle {
                         }
                     }
 
-                    // ── Comptes : Microsoft et hors ligne, côte à côte ──
+                    // ── Comptes : compte serveur et pseudos solo, côte à côte ──
                     if SettingsState.search == "" && root.cat == 2: Volet {
                         spacing: 12px;
                         Rangee {
+                            // compte serveur : pseudo + mot de passe
                             Carte {
                                 horizontal-stretch: 1;
                                 // moitié de la rangée, quel que soit le texte
                                 preferred-width: 0px;
                                 Entete {
-                                    titre: Tr.t("Param_Microsoft_Titre");
-                                    texte: SettingsState.ms-state;
+                                    titre: Tr.t("Param_Serveur_Titre");
+                                    texte: SettingsState.srv-state;
                                 }
-                                if SettingsState.ms-accounts.length > 0: VerticalLayout {
+                                if SettingsState.srv-accounts.length > 0: VerticalLayout {
                                     spacing: 8px;
-                                    for c in SettingsState.ms-accounts: LigneCompte {
+                                    for c in SettingsState.srv-accounts: LigneCompte {
                                         pseudo: c.pseudo;
-                                        active: c.active && SettingsState.ms-connected;
-                                        use => { SettingsState.ms-switch(c.uuid); }
-                                        forget => { SettingsState.ms-forget(c.uuid); }
+                                        active: c.active;
+                                        use => { SettingsState.srv-switch(c.uuid); }
+                                        forget => { SettingsState.srv-forget(c.uuid); }
                                     }
                                 }
-                                VerticalLayout {
+                                GlassInput {
+                                    enabled: !SettingsState.srv-busy;
+                                    placeholder: Tr.t("Serveur_Pseudo_Placeholder");
+                                    text <=> SettingsState.srv-pseudo;
+                                }
+                                GlassInput {
+                                    enabled: !SettingsState.srv-busy;
+                                    input-type: InputType.password;
+                                    placeholder: Tr.t("Serveur_MotDePasse_Placeholder");
+                                    text <=> SettingsState.srv-password;
+                                    accepted => { SettingsState.srv-login(); }
+                                }
+                                HorizontalLayout {
                                     spacing: 8px;
                                     MButton {
+                                        horizontal-stretch: 1;
                                         kind: 1;
-                                        icon: "\u{E710}";
-                                        text: SettingsState.ms-accounts.length == 0 ? Tr.t("Compte_SeConnecter") : Tr.t("Compte_Ajouter");
-                                        enabled: !SettingsState.ms-busy;
-                                        clicked => { SettingsState.connect(); }
-                                    }
-                                    if SettingsState.ms-connected: MButton {
-                                        text: Tr.t("Compte_SeDeconnecter");
-                                        clicked => { SettingsState.disconnect(); }
+                                        icon: "\u{E77B}";
+                                        text: Tr.t("Serveur_Connexion");
+                                        enabled: !SettingsState.srv-busy;
+                                        clicked => { SettingsState.srv-login(); }
                                     }
                                     MButton {
-                                        text: Tr.t("Compte_DeconnexionTotale");
-                                        clicked => { SettingsState.disconnect-all(); }
+                                        horizontal-stretch: 1;
+                                        icon: "\u{E8FA}";
+                                        text: Tr.t("Serveur_Inscription");
+                                        enabled: !SettingsState.srv-busy;
+                                        clicked => { SettingsState.srv-register(); }
                                     }
                                 }
                             }
@@ -1018,6 +1031,8 @@ export component SettingsModal inherits Rectangle {
                                         }
                                     }
                                 }
+                                // la carte prend la hauteur de sa voisine : le champ reste en bas
+                                Rectangle { vertical-stretch: 1; }
                                 HorizontalLayout {
                                     spacing: 8px;
                                     GlassInput {
@@ -1032,6 +1047,25 @@ export component SettingsModal inherits Rectangle {
                                         icon: "\u{E710}";
                                         text: Tr.t("Options_bouton_ajout");
                                         clicked => { SettingsState.add-pseudo(); }
+                                    }
+                                }
+                            }
+                        }
+                        // revenir à l'écran d'entrée (Serveur ou Solo)
+                        Carte {
+                            HorizontalLayout {
+                                spacing: 16px;
+                                Entete {
+                                    horizontal-stretch: 1;
+                                    titre: Tr.t("Param_Mode_Titre");
+                                    texte: Tr.t("Param_Mode_Texte");
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    MButton {
+                                        icon: "\u{E8AB}";
+                                        text: Tr.t("Param_Mode_Bouton");
+                                        clicked => { AppState.open-account-choice(); }
                                     }
                                 }
                             }
@@ -1108,11 +1142,12 @@ export component SettingsModal inherits Rectangle {
                                 horizontal-stretch: 1;
                                 // moitié de la rangée, quel que soit le texte
                                 preferred-width: 0px;
+                                // la tuile « Logs » (la console du jeu) en haut de la fenêtre
                                 LigneInterrupteur {
-                                    titre: Tr.t("Param_Discord");
-                                    texte: Tr.t("Options_Discord_Texte");
-                                    checked <=> SettingsState.rich;
-                                    toggled(v) => { SettingsState.rich-toggled(v); }
+                                    titre: Tr.t("Param_ConsoleVisible");
+                                    texte: Tr.t("Param_ConsoleVisible_Texte");
+                                    checked: AppState.nav-logs;
+                                    toggled(v) => { SettingsState.sidebar-toggled("logs", v); }
                                 }
                             }
                             Carte {
@@ -1120,10 +1155,10 @@ export component SettingsModal inherits Rectangle {
                                 // moitié de la rangée, quel que soit le texte
                                 preferred-width: 0px;
                                 LigneInterrupteur {
-                                    titre: Tr.t("Param_Telemetrie");
-                                    texte: Tr.t("Param_Telemetrie_Texte");
-                                    checked <=> SettingsState.telemetry;
-                                    toggled(v) => { SettingsState.telemetry-toggled(v); }
+                                    titre: Tr.t("Param_MajAuto");
+                                    texte: Tr.t("Param_MajAuto_Texte");
+                                    checked <=> SettingsState.auto-update;
+                                    toggled(v) => { SettingsState.auto-update-toggled(v); }
                                 }
                             }
                         }

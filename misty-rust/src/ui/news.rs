@@ -3,6 +3,10 @@
 //! notes de version intégrées.
 //!
 //! Une release sans image reçoit une illustration pixel art (celles de la fenêtre des versions).
+//!
+//! Plus affiché dans ce launcher (pas de news SparnaCraft) : le module reste pour la date courte des
+//! notes de version et pour plus tard.
+#![allow(dead_code)]
 
 use super::{lancer, App};
 use crate::services::{app_info, http, loc, system_info};
@@ -117,7 +121,7 @@ fn depuis_release(doc: &serde_json::Value) -> Option<News> {
     let nom = doc["name"].as_str().map(str::trim).filter(|n| !n.is_empty() && *n != tag);
     let titre = match nom {
         Some(n) => n.to_string(),
-        None => format!("Mistly {tag}"),
+        None => format!("SparnaCraft {tag}"),
     };
     let date = doc["published_at"]
         .as_str()
@@ -144,7 +148,7 @@ fn depuis_notes_integrees() -> News {
             if !titre.is_empty() {
                 break;
             }
-            titre = format!("Mistly {}", t.trim());
+            titre = format!("SparnaCraft {}", t.trim());
         } else if texte.is_empty() && !titre.is_empty() {
             texte = premiere_ligne(ligne);
         }

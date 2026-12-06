@@ -20,11 +20,65 @@ export struct CapeItem {
     image: image,
     has-image: bool,
     active: bool,
+    /// cape du serveur pas encore débloquée (donateurs) : un cadenas, un clic explique comment l'avoir
+    locked: bool,
+    /// rareté d'un cosmétique du serveur (commun … mythique), "" sinon
+    rarity: string,
     col: int,
     row: int,
 }
 
+/// Un style d'un cosmétique du serveur (Original, Or pur, Néon…) : sa pastille de couleur.
+export struct StyleItem {
+    id: string,
+    name: string,
+    color: color,
+    active: bool,
+    /// à débloquer sur le site (acheté en jetons ou gagné aux votes)
+    locked: bool,
+    /// « 45 » (jetons) ou « Vote », sur la pastille d'un style verrouillé
+    label: string,
+}
+
+/// Un genre de cosmétiques (Mangas & animés, Séries…) dans le menu de tri, avec son nombre.
+export struct GenreItem {
+    id: string,
+    name: string,
+    icon: string,
+    count: int,
+}
+
 export global SkinState {
+    /// Le menu de tri des cosmétiques du serveur : genre ("" tous), rareté ("" toutes), ordre
+    /// (0 les miens d'abord · 1 rareté · 2 les plus rares · 3 nom), et les genres de la liste ouverte
+    in-out property <string> filter-genre;
+    in-out property <string> filter-rarity;
+    in-out property <int> sort-order: 0;
+    in-out property <bool> filter-mine: false;
+    in property <[GenreItem]> genres;
+    /// Le genre choisi (nom, ou « Genre » ; tracé de son icône, 24 × 24), pour le bouton du menu
+    in property <string> genre-name;
+    in property <string> genre-icon;
+    /// Nombre de cosmétiques montrés / de la liste ouverte
+    in property <int> filter-shown;
+    in property <int> filter-total;
+    callback filters-changed();
+    /// Les styles du chapeau, du masque et de l'objet de dos portés (vide : pas de styles)
+    in property <[StyleItem]> hat-styles;
+    in property <[StyleItem]> mask-styles;
+    in property <[StyleItem]> wings-styles;
+    in property <string> hat-style-name;
+    in property <string> mask-style-name;
+    in property <string> wings-style-name;
+    /// Choisit un style (type « chapeau », « masque » ou « ailes », puis l'id du style)
+    callback style-picked(string, string);
+    /// Cosmétiques en 3D par-dessus l'armure (Horizon), avec un compte serveur
+    in property <bool> over-armor-available;
+    in-out property <bool> over-armor;
+    callback over-armor-toggled(bool);
+    /// La fenêtre qui explique « par-dessus l'armure » (bouton ? du studio)
+    in-out property <bool> armor-help: false;
+    callback armor-help-site();
     /// Onglet de l'accueil : 0 jouer, 1 skin et capes
     in-out property <int> tab: 0;
     in property <[image]> frames;
@@ -42,9 +96,9 @@ export global SkinState {
     in property <bool> misty-early: false;
     in property <image> misty-early-cape;
     in property <image> misty-cloudly;
-    /// Misty Client (le mod en jeu) est dans ce launcher : l'article équipé se voit en jeu
+    /// SparnaCraft Client (le mod en jeu) est dans ce launcher : l'article équipé se voit en jeu
     in property <bool> misty-in-game;
-    /// Version de Minecraft de Misty Client
+    /// Version de Minecraft de SparnaCraft Client
     in property <string> misty-mc;
     /// Aperçus de la cape et des élytres Misty (face extérieure de la texture)
     in property <image> misty-cape;
@@ -62,6 +116,23 @@ export global SkinState {
     callback render-frame(float, float, int);
     in property <bool> has-figure;
     in property <[CapeItem]> capes;
+    /// Chapeaux et ailes du serveur, et s'il y en a un de porté
+    in property <[CapeItem]> hats;
+    in property <[CapeItem]> wings;
+    in property <[CapeItem]> masks;
+    in property <bool> hat-worn;
+    in property <bool> wings-worn;
+    in property <bool> mask-worn;
+    /// Le chapeau, le masque et les ailes du serveur portés (nom et image), pour les emplacements
+    in property <string> worn-hat;
+    in property <image> worn-hat-image;
+    in property <string> worn-mask;
+    in property <image> worn-mask-image;
+    in property <string> worn-wings;
+    in property <image> worn-wings-image;
+    callback select-hat(string);
+    callback select-mask(string);
+    callback select-wings(string);
     /// La cape Mojang portée (nom et image), "" sans cape : l'emplacement « Cape » du studio
     /// Emplacement dont la liste est ouverte dans le studio : -1 aucun · 0 cape · 1 ailes · 2 chapeau
     in-out property <int> popup: -1;
@@ -102,6 +173,80 @@ export global SkinState {
 }
 
 // ───────────────────────── Petits éléments ─────────────────────────
+
+/// Les styles du cosmétique porté : une pastille de couleur par style ; un clic le choisit (un
+/// style verrouillé montre son prix ou « Vote », et le clic dit comment l'avoir).
+component RangeeStyles inherits VerticalLayout {
+    in property <[StyleItem]> styles;
+    in property <string> type;
+    /// le nom du style porté
+    in property <string> nom-actif;
+    spacing: 6px;
+    // juste sa hauteur : la liste des cosmétiques prend le reste
+    vertical-stretch: 0;
+    max-height: 66px;
+    HorizontalLayout {
+        spacing: 8px;
+        Text {
+            text: Tr.t("Cos_Styles");
+            font-size: 12px;
+            font-weight: 800;
+            color: Theme.navy;
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.nom-actif;
+            font-size: 12px;
+            color: Theme.text-muted;
+            horizontal-alignment: right;
+            overflow: elide;
+        }
+    }
+    Flickable {
+        height: 40px;
+        vertical-stretch: 0;
+        content-width: rangee.preferred-width;
+        interactive: true;
+        rangee := HorizontalLayout {
+            spacing: 6px;
+            for s in root.styles: Rectangle {
+                width: 40px;
+                height: 40px;
+                border-radius: 10px;
+                background: s.color;
+                border-width: s.active ? 3px : 1px;
+                border-color: s.active ? Theme.accent : zone.has-hover ? Theme.navy : Theme.glass-border;
+                opacity: s.locked ? 0.55 : 1;
+                animate border-color { duration: Theme.fast; }
+                if s.active: Icon {
+                    text: "\u{E73E}";
+                    font-size: 13px;
+                    color: white;
+                }
+                if s.locked: Rectangle {
+                    x: 2px;
+                    y: parent.height - self.height - 2px;
+                    width: parent.width - 4px;
+                    height: 14px;
+                    border-radius: 5px;
+                    background: #000000A0;
+                    Text {
+                        text: s.label;
+                        font-size: 8px;
+                        font-weight: 800;
+                        color: white;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+                zone := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { SkinState.style-picked(root.type, s.id); }
+                }
+            }
+        }
+    }
+}
 
 /// Groupe de boutons collés (vues, animations), comme les « .seg » du site.
 component Seg inherits Rectangle {
@@ -406,7 +551,7 @@ component Scene3D inherits Rectangle {
 
     // pseudo au-dessus de la tête (en pixel, sur son fond, comme dans le jeu), dans le style du tag
     // choisi : on peut cliquer dessus pour changer de style
-    property <string> nom-joueur: HomeState.premium ? HomeState.premium-name : HomeState.account-index >= 0 && HomeState.account-index < HomeState.accounts.length ? HomeState.accounts[HomeState.account-index] : "Steve";
+    property <string> nom-joueur: HomeState.player-name;
     property <bool> tag-visible: SkinState.live-ready || SkinState.has-figure;
     nom-tag := NomTag {
         visible: root.tag-visible;
@@ -611,16 +756,7 @@ component Scene3D inherits Rectangle {
         current: SkinState.anim;
         choisi(i) => {
             SkinState.anim = i;
-            // en vol, on sort les élytres ; on les range en quittant le vol si c'est nous qui les avions sorties
-            if (i == 3 && !SkinState.elytra && SkinState.misty-equip != 2) {
-                SkinState.elytra = true;
-                SkinState.elytra-auto = true;
-                SkinState.elytra-toggled();
-            } else if (i != 3 && SkinState.elytra-auto) {
-                SkinState.elytra = false;
-                SkinState.elytra-auto = false;
-                SkinState.elytra-toggled();
-            }
+            // plus d'élytres dans l'aperçu : le vol montre seulement la pose
         }
     }
     if SkinState.has-figure || SkinState.live-ready: HorizontalLayout {
@@ -639,23 +775,172 @@ component Scene3D inherits Rectangle {
                 SkinState.look-changed();
             }
         }
-        Bascule {
-            icon: "\u{E709}";
-            text: "";
-            active: SkinState.elytra || SkinState.misty-equip == 2;
-            clicked => {
-                if (SkinState.misty-equip == 2) {
-                    SkinState.misty-equip = 0;
-                    SkinState.elytra = false;
-                } else {
-                    SkinState.elytra = !SkinState.elytra;
+        // avec un compte serveur : l'interrupteur « par-dessus l'armure » (et son ?) à la place des
+        // élytres, qui s'ouvrent déjà toutes seules en vol et avec des ailes
+        if SkinState.over-armor-available: Rectangle {
+            height: 38px;
+            width: ligne-armure.preferred-width;
+            border-radius: 10px;
+            background: za.has-hover ? Theme.glass-hover : Theme.glass-strong;
+            border-width: 1px;
+            border-color: SkinState.over-armor ? Theme.toggle-on.with-alpha(0.6) : Theme.glass-border;
+            animate border-color { duration: Theme.normal; }
+            za := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { SkinState.over-armor-toggled(!SkinState.over-armor); }
+            }
+            ligne-armure := HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 7px;
+                spacing: 8px;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 30px;
+                        height: 18px;
+                        border-radius: 9px;
+                        background: SkinState.over-armor ? Theme.toggle-on : Theme.toggle-off;
+                        animate background { duration: Theme.normal; }
+                        Rectangle {
+                            x: SkinState.over-armor ? 14px : 2px;
+                            y: 2px;
+                            width: 14px;
+                            height: 14px;
+                            border-radius: 7px;
+                            background: white;
+                            animate x { duration: Theme.normal; easing: ease-out; }
+                        }
+                    }
                 }
-                SkinState.elytra-auto = false;
-                SkinState.elytra-toggled();
+                Text {
+                    text: Tr.t("Cos_SurArmure_Court");
+                    font-size: 12.5px;
+                    font-weight: 600;
+                    color: Theme.navy;
+                    vertical-alignment: center;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 22px;
+                        height: 22px;
+                        border-radius: 11px;
+                        background: zq.has-hover ? Theme.accent-soft : Theme.glass;
+                        border-width: 1px;
+                        border-color: Theme.glass-border;
+                        Text {
+                            text: "?";
+                            font-size: 12px;
+                            font-weight: 800;
+                            color: Theme.navy;
+                        }
+                        zq := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { SkinState.armor-help = true; }
+                        }
+                    }
+                }
             }
         }
     }
-}
+    // l'aide « par-dessus l'armure » (bouton ?) : les deux façons, dessinées, et le lien vers la
+    // page du site qui le montre en 3D
+    if SkinState.armor-help: Rectangle {
+        background: #05080FB0;
+        TouchArea { clicked => { SkinState.armor-help = false; } }
+        Rectangle {
+            width: min(parent.width - 28px, 420px);
+            height: carte-aide.preferred-height;
+            border-radius: 14px;
+            background: Theme.popup;
+            border-width: 1px;
+            border-color: Theme.toggle-on.with-alpha(0.5);
+            drop-shadow-blur: 24px;
+            drop-shadow-color: #00000080;
+            TouchArea { }
+            carte-aide := VerticalLayout {
+                padding: 16px;
+                spacing: 10px;
+                Text {
+                    text: Tr.t("Cos_ArmureAide_Titre");
+                    font-size: 15px;
+                    font-weight: 800;
+                    color: Theme.navy;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    for dessus in [false, true]: Rectangle {
+                        horizontal-stretch: 1;
+                        height: 112px;
+                        border-radius: 10px;
+                        background: dessus ? Theme.toggle-on.with-alpha(0.16) : Theme.glass;
+                        border-width: 1px;
+                        border-color: dessus ? Theme.toggle-on : Theme.glass-border;
+                        // une tête, son casque, et le chapeau coupé par le casque ou posé dessus
+                        Rectangle {
+                            x: (parent.width - 52px) / 2;
+                            y: 12px;
+                            width: 52px;
+                            height: 44px;
+                            if !dessus: Rectangle { x: 18px; y: 9px; width: 16px; height: 6px; background: #8E6CFF; }
+                            Rectangle { x: 16px; y: 18px; width: 20px; height: 20px; background: #C9906A; }
+                            Rectangle { x: 20px; y: 27px; width: 4px; height: 3px; background: #3B2A20; }
+                            Rectangle { x: 28px; y: 27px; width: 4px; height: 3px; background: #3B2A20; }
+                            Rectangle { x: 13px; y: 12px; width: 26px; height: 9px; background: #B9C4CF; border-width: 1px; border-color: #7D8A96; }
+                            Rectangle { x: 13px; y: 20px; width: 4px; height: 12px; background: #A9B5C1; }
+                            Rectangle { x: 35px; y: 20px; width: 4px; height: 12px; background: #A9B5C1; }
+                            if dessus: Rectangle { x: 8px; y: 6px; width: 36px; height: 7px; background: #8E6CFF; border-width: 1px; border-color: #5B3FD0; }
+                            if dessus: Rectangle { x: 15px; y: 0px; width: 22px; height: 7px; background: #A88BFF; border-width: 1px; border-color: #5B3FD0; }
+                            if dessus: Rectangle { x: 15px; y: 5px; width: 22px; height: 2px; background: #FFD166; }
+                        }
+                        Text {
+                            y: parent.height - self.height - 8px;
+                            width: parent.width;
+                            horizontal-alignment: center;
+                            text: dessus ? Tr.t("Cos_Armure_Dessus") : Tr.t("Cos_Armure_Sous");
+                            font-size: 11.5px;
+                            font-weight: 700;
+                            color: Theme.navy;
+                        }
+                    }
+                }
+                Text {
+                    text: Tr.t("Cos_ArmureAide_Texte");
+                    font-size: 12px;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+                    for b in [0, 1]: Rectangle {
+                        width: tb.preferred-width + 24px;
+                        height: 32px;
+                        border-radius: 8px;
+                        background: b == 1 ? (zb.has-hover ? Theme.fill-hover : Theme.fill) : (zb.has-hover ? Theme.glass-hover : Theme.glass-strong);
+                        border-width: b == 1 ? 0px : 1px;
+                        border-color: Theme.glass-border;
+                        tb := Text {
+                            text: b == 1 ? Tr.t("Cos_ArmureAide_Site") : Tr.t("Cos_ArmureAide_Fermer");
+                            font-size: 12px;
+                            font-weight: 700;
+                            color: b == 1 ? Theme.on-fill : Theme.navy;
+                        }
+                        zb := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                if b == 1 {
+                                    SkinState.armor-help-site();
+                                }
+                                SkinState.armor-help = false;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }}
 
 // ───────────────────────── Le vestiaire (à droite) ─────────────────────────
 
@@ -763,22 +1048,50 @@ component CaseCape inherits Rectangle {
     in property <image> image;
     in property <bool> has-image;
     in property <bool> active;
+    in property <bool> locked;
+    /// rareté d'un cosmétique du serveur : la couleur de la case
+    in property <string> rarity;
+    property <color> teinte: root.rarity == "rare" ? #4FA3FF : root.rarity == "epique" ? #B57BFF : root.rarity == "legendaire" ? #FFC44D : root.rarity == "mythique" ? #FF5C8A : root.rarity == "commun" ? #A9B4C8 : Theme.glass-border;
     callback clicked;
     border-radius: 12px;
     background: root.active ? Theme.accent-soft : zone.has-hover ? Theme.glass-hover : Theme.glass-strong;
     border-width: root.active ? 2px : 1px;
-    border-color: root.active ? Theme.accent : Theme.glass-border;
+    border-color: root.active ? Theme.accent : root.rarity != "" ? root.teinte.with-alpha(0.7) : Theme.glass-border;
+    // un trait de la couleur de la rareté en bas
+    if root.rarity != "": Rectangle {
+        x: 10px;
+        y: parent.height - 4px;
+        width: parent.width - 20px;
+        height: 2px;
+        border-radius: 1px;
+        background: root.teinte;
+    }
     transform-scale: zone.pressed ? 0.96 : 1;
     animate background, border-color { duration: Theme.normal; }
     animate transform-scale { duration: 140ms; easing: ease-out; }
     if root.has-image: Image {
-        x: (parent.width - self.width) / 2;
-        y: 10px;
-        width: min(parent.width * 0.42, (parent.height - 40px) * 0.62);
-        height: self.width * 1.6;
+        x: 8px;
+        y: 8px;
+        width: parent.width - 16px;
+        height: parent.height - 40px;
         source: root.image;
         image-fit: contain;
         image-rendering: pixelated;
+        opacity: root.locked ? 0.45 : 1;
+    }
+    // à débloquer : un cadenas en haut à droite
+    if root.locked: Rectangle {
+        x: parent.width - self.width - 6px;
+        y: 6px;
+        width: 22px;
+        height: 22px;
+        border-radius: 11px;
+        background: #F2C14E;
+        Icon {
+            text: "\u{E72E}";
+            font-size: 11px;
+            color: #3A2A00;
+        }
     }
     if !root.has-image: Icon {
         y: 10px;
@@ -949,7 +1262,7 @@ component CaseAucun inherits Rectangle {
 
 export component SkinPanel inherits Rectangle {
     property <string> cape-mojang: SkinState.worn-cape;
-    property <string> pseudo-tag: (HomeState.premium ? HomeState.premium-name : HomeState.account-index >= 0 && HomeState.account-index < HomeState.accounts.length ? HomeState.accounts[HomeState.account-index] : "Steve").to-uppercase();
+    property <string> pseudo-tag: (HomeState.player-name).to-uppercase();
     pure function nom-style(t: string) -> string {
         return t == "nuage" ? Tr.t("Tag_Nuage") : Tr.t("Tag_Classique");
     }
@@ -960,6 +1273,26 @@ export component SkinPanel inherits Rectangle {
         SkinState.category = n;
         SkinState.focus = true;
         SkinState.focus-count += 1;
+    }
+    // une autre liste ouverte : Rust recompte ses genres (le menu de tri)
+    property <int> liste-ouverte: SkinState.popup;
+    // la grille des genres du menu de tri, et le genre choisi (son icône et son nom, pour le bouton)
+    property <bool> genres-ouverts: false;
+    property <string> genre-nom: SkinState.genre-name;
+    property <string> genre-icone: SkinState.genre-icon;
+    changed liste-ouverte => { SkinState.filters-changed(); }
+    // les icônes des raretés, au trait (les mêmes que sur le site) : galet, gemme, gemme qui brille,
+    // couronne, flamme ; « toutes » : un losange
+    pure function chemin-rarete(r: string) -> string {
+        return r == "commun" ? "M6.5 8.5c1.6-2.6 7.4-3.4 10.3-.8 2.6 2.3 2 7.4-1.4 9.1-3.3 1.7-8.6 1.1-9.9-2.2-.7-1.8-.2-4.4 1-6.1z"
+            : r == "rare" ? "M7.5 4.5h9l4 5.2L12 20 3.5 9.7z M3.5 9.7h17 M9.5 4.5 12 20l2.5-15.5"
+            : r == "epique" ? "M7.5 6.5h9l3.5 4.5L12 20 4 11z M4 11h16 M9.5 6.5 12 20l2.5-13.5 M19 2.5v3 M17.5 4h3"
+            : r == "legendaire" ? "M4.5 18.5h15 M5 18.5 3.5 8l5 4 3.5-6.5 3.5 6.5 5-4-1.5 10.5z"
+            : r == "mythique" ? "M12 2.8c.8 3.5 5.6 5 5.6 10.6a5.6 5.6 0 0 1-11.2 0c0-2.4 1.2-3.8 2.4-4.6 0 2 1 3.3 2.3 3.4-.9-3.8.7-6.8.9-9.4z"
+            : "M12 3.5l7.5 7.5-7.5 9.5L4.5 11z M4.5 11h15";
+    }
+    pure function couleur-rarete(r: string) -> color {
+        return r == "commun" ? #C9B08A : r == "rare" ? #5D9CFF : r == "epique" ? #B57BFF : r == "legendaire" ? #F2C14E : r == "mythique" ? #FF5C8A : Theme.accent;
     }
 
     HorizontalLayout {
@@ -1014,7 +1347,7 @@ export component SkinPanel inherits Rectangle {
                                 VerticalLayout {
                                     alignment: center;
                                     Text {
-                                        text: HomeState.premium ? HomeState.premium-name : "Steve";
+                                        text: HomeState.player-name;
                                         font-size: 17px;
                                         font-weight: 800;
                                         color: Theme.navy;
@@ -1082,21 +1415,12 @@ export component SkinPanel inherits Rectangle {
                                 }
                             }
 
-                            // connexion, ou fichier à envoyer
-                            if !HomeState.premium: VerticalLayout {
-                                spacing: 8px;
-                                BodyText {
-                                    text: Tr.t("Skin_Connexion");
-                                    font-size: 12px;
-                                }
-                                MButton {
-                                    text: Tr.t("Skin_Connecter");
-                                    kind: 1;
-                                    enabled: !HomeState.ms-busy;
-                                    clicked => { HomeState.ms-clicked(); }
-                                }
+                            // sans compte Microsoft : le skin ne s'envoie pas encore sur le serveur
+                            if !HomeState.skin-editable: BodyText {
+                                text: Tr.t("Skin_Serveur_Solo");
+                                font-size: 12px;
                             }
-                            if HomeState.premium: VerticalLayout {
+                            if HomeState.skin-editable: VerticalLayout {
                                 spacing: 6px;
                                 MButton {
                                     text: Tr.t("Skin_Appliquer");
@@ -1156,9 +1480,9 @@ export component SkinPanel inherits Rectangle {
                             Emplacement {
                                 icon: "\u{E709}";
                                 titre: Tr.t("Cos_Ailes");
-                                nom: SkinState.misty-equip == 2 ? Tr.t("Cos_ElytresMisty") : Tr.t("Cos_Aucun");
-                                apercu: SkinState.misty-elytra;
-                                a-apercu: SkinState.misty-equip == 2;
+                                nom: SkinState.misty-equip == 2 ? Tr.t("Cos_ElytresMisty") : SkinState.wings-worn ? SkinState.worn-wings : Tr.t("Cos_Aucun");
+                                apercu: SkinState.misty-equip == 2 ? SkinState.misty-elytra : SkinState.worn-wings-image;
+                                a-apercu: SkinState.misty-equip == 2 || SkinState.wings-worn;
                                 clicked => { root.ouvrir(1); }
                             }
                             Emplacement {
@@ -1176,12 +1500,26 @@ export component SkinPanel inherits Rectangle {
                             Emplacement {
                                 icon: "\u{E734}";
                                 titre: Tr.t("Cos_Chapeaux");
-                                nom: SkinState.misty-hat ? "Cloudly" : Tr.t("Cos_Aucun");
-                                apercu: SkinState.misty-cloudly;
-                                a-apercu: SkinState.misty-hat;
+                                nom: SkinState.misty-hat ? "Cloudly" : SkinState.hat-worn ? SkinState.worn-hat : Tr.t("Cos_Aucun");
+                                apercu: SkinState.misty-hat ? SkinState.misty-cloudly : SkinState.worn-hat-image;
+                                a-apercu: SkinState.misty-hat || SkinState.hat-worn;
                                 clicked => { root.ouvrir(2); }
                             }
-                                // article Mistly porté sans Mistly Client disponible : l'avertissement
+                            Emplacement {
+                                icon: "\u{E7EE}";
+                                titre: Tr.t("Cos_Masques");
+                                nom: SkinState.mask-worn ? SkinState.worn-mask : Tr.t("Cos_Aucun");
+                                apercu: SkinState.worn-mask-image;
+                                a-apercu: SkinState.mask-worn;
+                                clicked => {
+                                    // la tête : même cadrage que les chapeaux
+                                    SkinState.popup = 4;
+                                    SkinState.category = 2;
+                                    SkinState.focus = true;
+                                    SkinState.focus-count += 1;
+                                }
+                            }
+                                // article SparnaCraft porté sans SparnaCraft Client disponible : l'avertissement
                                 // (avec le mod, rien à dire)
                                 if (SkinState.misty-equip != 0 || SkinState.misty-hat) && !SkinState.misty-in-game: Rectangle {
                                     min-height: av.preferred-height;
@@ -1236,7 +1574,7 @@ export component SkinPanel inherits Rectangle {
                             }
                             Text {
                                 horizontal-stretch: 1;
-                                text: SkinState.popup == 0 ? Tr.t("Cos_Capes") : SkinState.popup == 1 ? Tr.t("Cos_Ailes") : SkinState.popup == 3 ? Tr.t("Cos_Tags") : Tr.t("Cos_Chapeaux");
+                                text: SkinState.popup == 0 ? Tr.t("Cos_Capes") : SkinState.popup == 1 ? Tr.t("Cos_Ailes") : SkinState.popup == 3 ? Tr.t("Cos_Tags") : SkinState.popup == 4 ? Tr.t("Cos_Masques") : Tr.t("Cos_Chapeaux");
                                 font-size: 16px;
                                 font-weight: 800;
                                 color: Theme.navy;
@@ -1244,12 +1582,213 @@ export component SkinPanel inherits Rectangle {
                                 overflow: elide;
                             }
                         }
+                        // les styles du cosmétique porté (comme les styles d'une tenue)
+                        if SkinState.popup == 2 && SkinState.hat-styles.length > 1 && !SkinState.misty-hat: RangeeStyles {
+                            type: "chapeau";
+                            styles: SkinState.hat-styles;
+                            nom-actif: SkinState.hat-style-name;
+                        }
+                        if SkinState.popup == 4 && SkinState.mask-styles.length > 1: RangeeStyles {
+                            type: "masque";
+                            styles: SkinState.mask-styles;
+                            nom-actif: SkinState.mask-style-name;
+                        }
+                        if SkinState.popup == 1 && SkinState.wings-styles.length > 1 && SkinState.misty-equip != 2: RangeeStyles {
+                            type: "ailes";
+                            styles: SkinState.wings-styles;
+                            nom-actif: SkinState.wings-style-name;
+                        }
+                        // le menu de tri : genres (Mangas & animés, Séries…), rareté, ordre, les miens
+                        // (la première pastille, id "", est « Tous » : Rust la met en tête)
+                        if SkinState.popup >= 0 && SkinState.popup != 3 && SkinState.filter-total > 0: VerticalLayout {
+                            spacing: 6px;
+                            vertical-stretch: 0;
+                            HorizontalLayout {
+                                spacing: 6px;
+                                height: 26px;
+                                // le genre : un bouton compact (icône, nom, ▾) qui ouvre la grille des genres
+                                Rectangle {
+                                    property <bool> filtre: SkinState.filter-genre != "";
+                                    width: ligne-genre.preferred-width;
+                                    height: 26px;
+                                    border-radius: 8px;
+                                    background: root.genres-ouverts || filtre ? Theme.toggle-on.with-alpha(0.22) : zg.has-hover ? Theme.glass-hover : Theme.glass-strong;
+                                    border-width: 1px;
+                                    border-color: filtre ? Theme.toggle-on : Theme.glass-border;
+                                    ligne-genre := HorizontalLayout {
+                                        padding-left: 8px;
+                                        padding-right: 8px;
+                                        spacing: 6px;
+                                        Path {
+                                            width: 14px;
+                                            height: 14px;
+                                            y: 6px;
+                                            viewbox-width: 24;
+                                            viewbox-height: 24;
+                                            commands: root.genre-icone;
+                                            stroke: Theme.accent;
+                                            stroke-width: 1.8px;
+                                            fill: transparent;
+                                        }
+                                        Text {
+                                            text: root.genre-nom;
+                                            font-size: 11.5px;
+                                            font-weight: 600;
+                                            color: Theme.navy;
+                                            vertical-alignment: center;
+                                        }
+                                        Text {
+                                            text: root.genres-ouverts ? "▴" : "▾";
+                                            font-size: 9px;
+                                            color: Theme.text-muted;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                    zg := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.genres-ouverts = !root.genres-ouverts; }
+                                    }
+                                }
+                                // les raretés : une pastille de couleur par rareté (« toutes » : un cercle vide)
+                                for r in ["", "commun", "rare", "epique", "legendaire", "mythique"]: Rectangle {
+                                    property <bool> choisi: SkinState.filter-rarity == r;
+                                    width: 26px;
+                                    height: 26px;
+                                    border-radius: 13px;
+                                    background: choisi ? root.couleur-rarete(r).with-alpha(0.28) : zr2.has-hover ? Theme.glass-hover : transparent;
+                                    border-width: choisi ? 1.5px : 1px;
+                                    border-color: choisi ? root.couleur-rarete(r) : Theme.glass-border;
+                                    Path {
+                                        width: 15px;
+                                        height: 15px;
+                                        viewbox-width: 24;
+                                        viewbox-height: 24;
+                                        commands: root.chemin-rarete(r);
+                                        stroke: r == "" ? Theme.accent : root.couleur-rarete(r);
+                                        stroke-width: 1.7px;
+                                        fill: transparent;
+                                    }
+                                    zr2 := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            SkinState.filter-rarity = r;
+                                            SkinState.filters-changed();
+                                        }
+                                    }
+                                }
+                                Rectangle { horizontal-stretch: 1; }
+                                // l'ordre : un clic passe au suivant
+                                Rectangle {
+                                    width: ligne-tri.preferred-width;
+                                    height: 26px;
+                                    border-radius: 8px;
+                                    background: zo.has-hover ? Theme.glass-hover : Theme.glass-strong;
+                                    border-width: 1px;
+                                    border-color: Theme.glass-border;
+                                    ligne-tri := HorizontalLayout {
+                                        padding-left: 8px;
+                                        padding-right: 8px;
+                                        spacing: 5px;
+                                        Icon {
+                                            text: "\u{E8CB}";
+                                            font-size: 10px;
+                                            color: Theme.navy;
+                                        }
+                                        Text {
+                                            text: SkinState.sort-order == 1 ? Tr.t("Cos_Tri_Rarete") : SkinState.sort-order == 2 ? Tr.t("Cos_Tri_Rares") : SkinState.sort-order == 3 ? Tr.t("Cos_Tri_Nom") : Tr.t("Cos_Tri_Miens");
+                                            font-size: 11px;
+                                            font-weight: 600;
+                                            color: Theme.navy;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                    zo := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            SkinState.sort-order = Math.mod(SkinState.sort-order + 1, 4);
+                                            SkinState.filters-changed();
+                                        }
+                                    }
+                                }
+                            }
+                            // la grille des genres, ouverte par le bouton
+                            if root.genres-ouverts && SkinState.genres.length > 1: Rectangle {
+                                height: grille-genres.preferred-height;
+                                border-radius: 10px;
+                                background: Theme.glass-strong;
+                                border-width: 1px;
+                                border-color: Theme.glass-border;
+                                grille-genres := VerticalLayout {
+                                    padding: 6px;
+                                    spacing: 4px;
+                                    for rang in ceil(SkinState.genres.length / 2): HorizontalLayout {
+                                        spacing: 4px;
+                                        for k in 2: Rectangle {
+                                            property <int> n: rang * 2 + k;
+                                            property <GenreItem> g: SkinState.genres[n];
+                                            property <bool> choisi: n < SkinState.genres.length && SkinState.filter-genre == g.id;
+                                            horizontal-stretch: 1;
+                                            height: 30px;
+                                            border-radius: 7px;
+                                            visible: n < SkinState.genres.length;
+                                            background: choisi ? Theme.toggle-on.with-alpha(0.25) : zgg.has-hover ? Theme.glass-hover : transparent;
+                                            HorizontalLayout {
+                                                padding-left: 8px;
+                                                padding-right: 8px;
+                                                spacing: 8px;
+                                                Path {
+                                                    width: 15px;
+                                                    height: 15px;
+                                                    y: 7px;
+                                                    viewbox-width: 24;
+                                                    viewbox-height: 24;
+                                                    commands: g.icon;
+                                                    stroke: choisi ? Theme.toggle-on : Theme.accent;
+                                                    stroke-width: 1.8px;
+                                                    fill: transparent;
+                                                }
+                                                Text {
+                                                    horizontal-stretch: 1;
+                                                    text: g.name;
+                                                    font-size: 11.5px;
+                                                    font-weight: choisi ? 700 : 500;
+                                                    color: Theme.navy;
+                                                    vertical-alignment: center;
+                                                    overflow: elide;
+                                                }
+                                                Text {
+                                                    text: g.count;
+                                                    font-size: 10px;
+                                                    color: Theme.text-muted;
+                                                    vertical-alignment: center;
+                                                }
+                                            }
+                                            zgg := TouchArea {
+                                                mouse-cursor: pointer;
+                                                clicked => {
+                                                    SkinState.filter-genre = g.id;
+                                                    root.genres-ouverts = false;
+                                                    SkinState.filters-changed();
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if SkinState.filter-shown != SkinState.filter-total: Text {
+                                text: SkinState.filter-shown + " / " + SkinState.filter-total + " · " + Tr.t("Cos_Filtre_Compte");
+                                font-size: 10.5px;
+                                color: Theme.text-muted;
+                            }
+                        }
                         if SkinState.popup >= 0: liste := ScrollView {
                             property <int> colonnes: 3;
                             property <length> taille: (self.visible-width - 2 * 8px) / 3;
                             // hors ligne, pas de capes Mojang (ni leur « aucune ») : une case « Aucun » les remplace
                             property <int> debut-misty: SkinState.capes.length == 0 ? 1 : SkinState.capes.length;
-                            property <int> nombre: SkinState.popup == 0 ? self.debut-misty + 2 : SkinState.popup == 3 ? 2 : 2;
+                            // les articles Misty ne se montrent qu'avec SparnaCraft Client (le mod en jeu)
+                            property <int> misty: SkinState.misty-in-game ? 2 : 0;
+                            property <int> nombre: SkinState.popup == 0 ? self.debut-misty + self.misty : SkinState.popup == 1 ? 1 + SkinState.wings.length + self.misty / 2 : SkinState.popup == 4 ? 1 + SkinState.masks.length : 1 + SkinState.hats.length + self.misty / 2;
                             vertical-stretch: 1;
                             min-height: 110px;
                             content-width: self.visible-width;
@@ -1277,14 +1816,19 @@ export component SkinPanel inherits Rectangle {
                                     name: c.name;
                                     image: c.image;
                                     has-image: c.has-image;
+                                    locked: c.locked;
+                                    rarity: c.rarity;
                                     active: c.active && SkinState.misty-equip != 1 && SkinState.misty-equip != 3;
                                     clicked => {
-                                        SkinState.misty-equip = 0;
-                                        SkinState.show-cape = true;
-                                        SkinState.select-cape(c.id);
+                                        if (!c.locked) {
+                                            SkinState.misty-equip = 0;
+                                            SkinState.show-cape = true;
+                                        }
+                                        // la cape portée, cliquée à nouveau : on l'enlève
+                                        SkinState.select-cape(c.active && !c.locked && SkinState.misty-equip == 0 ? "" : c.id);
                                     }
                                 }
-                                CaseMisty {
+                                if SkinState.misty-in-game: CaseMisty {
                                     x: Math.mod(liste.debut-misty, liste.colonnes) * (liste.taille + 8px);
                                     y: floor(liste.debut-misty / liste.colonnes) * (liste.taille + 8px);
                                     width: liste.taille;
@@ -1292,7 +1836,7 @@ export component SkinPanel inherits Rectangle {
                                     genre: 1;
                                     text: Tr.t("Cos_CapeMisty");
                                 }
-                                CaseMisty {
+                                if SkinState.misty-in-game: CaseMisty {
                                     x: Math.mod(liste.debut-misty + 1, liste.colonnes) * (liste.taille + 8px);
                                     y: floor((liste.debut-misty + 1) / liste.colonnes) * (liste.taille + 8px);
                                     width: liste.taille;
@@ -1301,24 +1845,38 @@ export component SkinPanel inherits Rectangle {
                                     text: Tr.t("Cos_CapeEarly");
                                 }
                             }
-                            // ailes : aucune, ou les élytres Misty
+                            // ailes : aucune, celles du serveur, ou les élytres Misty
                             if SkinState.popup == 1: Rectangle {
                                 CaseAucun {
                                     x: 0;
                                     y: 0;
                                     width: liste.taille;
                                     height: liste.taille;
-                                    active: SkinState.misty-equip != 2;
+                                    active: SkinState.misty-equip != 2 && !SkinState.wings-worn;
                                     clicked => {
                                         if (SkinState.misty-equip == 2) {
                                             SkinState.misty-equip = 0;
                                             SkinState.look-changed();
                                         }
+                                        SkinState.select-wings("");
                                     }
                                 }
-                                CaseMisty {
-                                    x: liste.taille + 8px;
-                                    y: 0;
+                                for c[i] in SkinState.wings: CaseCape {
+                                    x: Math.mod(i + 1, liste.colonnes) * (liste.taille + 8px);
+                                    y: floor((i + 1) / liste.colonnes) * (liste.taille + 8px);
+                                    width: liste.taille;
+                                    height: liste.taille;
+                                    name: c.name;
+                                    image: c.image;
+                                    has-image: c.has-image;
+                                    locked: c.locked;
+                                    rarity: c.rarity;
+                                    active: c.active && SkinState.misty-equip != 2;
+                                    clicked => { SkinState.select-wings(c.active ? "" : c.id); }
+                                }
+                                if SkinState.misty-in-game: CaseMisty {
+                                    x: Math.mod(SkinState.wings.length + 1, liste.colonnes) * (liste.taille + 8px);
+                                    y: floor((SkinState.wings.length + 1) / liste.colonnes) * (liste.taille + 8px);
                                     width: liste.taille;
                                     height: liste.taille;
                                     genre: 2;
@@ -1367,24 +1925,61 @@ export component SkinPanel inherits Rectangle {
                             }
                         }
                     }
-                    // chapeau : aucun, ou Cloudly
+                            // masques du serveur (par-dessus le chapeau, sauf sous un casque qui couvre le visage)
+                            if SkinState.popup == 4: Rectangle {
+                                CaseAucun {
+                                    x: 0;
+                                    y: 0;
+                                    width: liste.taille;
+                                    height: liste.taille;
+                                    active: !SkinState.mask-worn;
+                                    clicked => { SkinState.select-mask(""); }
+                                }
+                                for c[i] in SkinState.masks: CaseCape {
+                                    x: Math.mod(i + 1, liste.colonnes) * (liste.taille + 8px);
+                                    y: floor((i + 1) / liste.colonnes) * (liste.taille + 8px);
+                                    width: liste.taille;
+                                    height: liste.taille;
+                                    name: c.name;
+                                    image: c.image;
+                                    has-image: c.has-image;
+                                    locked: c.locked;
+                                    rarity: c.rarity;
+                                    active: c.active;
+                                    clicked => { SkinState.select-mask(c.active ? "" : c.id); }
+                                }
+                            }                    // chapeau : aucun, ou Cloudly
                             if SkinState.popup == 2: Rectangle {
                                 CaseAucun {
                                     x: 0;
                                     y: 0;
                                     width: liste.taille;
                                     height: liste.taille;
-                                    active: !SkinState.misty-hat;
+                                    active: !SkinState.misty-hat && !SkinState.hat-worn;
                                     clicked => {
                                         if (SkinState.misty-hat) {
                                             SkinState.misty-hat = false;
                                             SkinState.look-changed();
                                         }
+                                        SkinState.select-hat("");
                                     }
                                 }
-                                CaseMisty {
-                                    x: liste.taille + 8px;
-                                    y: 0;
+                                for c[i] in SkinState.hats: CaseCape {
+                                    x: Math.mod(i + 1, liste.colonnes) * (liste.taille + 8px);
+                                    y: floor((i + 1) / liste.colonnes) * (liste.taille + 8px);
+                                    width: liste.taille;
+                                    height: liste.taille;
+                                    name: c.name;
+                                    image: c.image;
+                                    has-image: c.has-image;
+                                    locked: c.locked;
+                                    rarity: c.rarity;
+                                    active: c.active && !SkinState.misty-hat;
+                                    clicked => { SkinState.select-hat(c.active && !SkinState.misty-hat ? "" : c.id); }
+                                }
+                                if SkinState.misty-in-game: CaseMisty {
+                                    x: Math.mod(SkinState.hats.length + 1, liste.colonnes) * (liste.taille + 8px);
+                                    y: floor((SkinState.hats.length + 1) / liste.colonnes) * (liste.taille + 8px);
                                     width: liste.taille;
                                     height: liste.taille;
                                     genre: 4;

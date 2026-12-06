@@ -4,7 +4,7 @@ use super::{dialogs, images, lancer, modele, modele_textes, App};
 use crate::minecraft::{install, launch, loaders, FileProgress, McDirs};
 use crate::services::horizon;
 use crate::services::instances::{self, Instance};
-use crate::services::{account, content, discord, loc, pseudos, settings, journal, telemetry, client};
+use crate::services::{account, compte_serveur, content, discord, loc, perf, pseudos, settings, shaders, journal, telemetry, client};
 use crate::{AppState, HomeState};
 use slint::ComponentHandle;
 use std::rc::Rc;
@@ -118,6 +118,8 @@ fn fin_annulable(app: &App) {
 pub fn installer(app: &Rc<App>) {
     let s = h(app);
     s.set_play_text(loc::t("Home_Bouton_Jouer").into());
+    // la carte « Boutique » : la page Soutenir du site (le Club, les grades, les bundles)
+    s.on_ouvrir_boutique(|| crate::services::system_info::ouvrir(&compte_serveur::adresse("/#boutique?vers=st-club")));
     let a = app.clone();
     s.on_cancel_install(move || {
         let an = a.home.borrow().annulation.clone();
@@ -135,68 +137,138 @@ pub fn installer(app: &Rc<App>) {
         if let Some(p) = pseudo {
             settings::set(settings::LAST_PSEUDO, &p);
         }
+        if compte_serveur::utilise() {
+            compte_serveur::ne_plus_utiliser();
+            session_changee(&a);
+        }
         maj_avatar(&a);
     });
-    // Premier lancement : Premium (compte Microsoft) ou Hors ligne (un pseudo)
+    // Écran d'entrée : Serveur (compte serveur) ou Solo (un pseudo hors ligne)
+    let etat = app.ui.global::<AppState>();
     let a = app.clone();
-    a.ui.global::<AppState>().on_choose_premium({
-        let a = a.clone();
-        move || {
-            settings::set(settings::MODE_COMPTE, "premium");
-            a.ui.global::<AppState>().set_account_choice(false);
-            if account::session().is_none() {
-                let a = a.clone();
-                lancer(async move { se_connecter(&a).await });
-            }
+    etat.on_choose_server_continue(move || {
+        if let Some(c) = compte_serveur::compte_memorise() {
+            compte_serveur::utiliser(&c.uuid);
+            entrer(&a, "serveur");
+            let a = a.clone();
+            lancer(async move { proposer_perf(&a).await });
         }
     });
     let a = app.clone();
-    a.ui.global::<AppState>().on_choose_offline({
+    etat.on_choose_server_login(move |pseudo, mdp| {
         let a = a.clone();
-        move |pseudo| {
-            let pseudo = nettoyer_pseudo(&pseudo);
-            if pseudo.is_empty() {
-                return;
-            }
-            pseudos::ajouter(&pseudo);
-            settings::set(settings::LAST_PSEUDO, &pseudo);
-            settings::set(settings::MODE_COMPTE, "horsligne");
-            charger_pseudos(&a);
-            a.ui.global::<AppState>().set_account_choice(false);
-        }
+        lancer(async move { entrer_serveur(&a, pseudo.trim().to_string(), mdp.to_string(), None).await });
     });
     let a = app.clone();
-    s.on_ms_clicked(move || {
+    etat.on_choose_server_register(move |pseudo, mdp, parrain| {
         let a = a.clone();
-        lancer(async move {
-            if account::comptes().is_empty() {
-                se_connecter(&a).await;
-            } else {
-                ajouter_compte_microsoft(&a).await;
-            }
+        lancer(async move { entrer_serveur(&a, pseudo.trim().to_string(), mdp.to_string(), Some(parrain.trim().to_string())).await });
+    });
+    let a = app.clone();
+    etat.on_choose_server_oauth(move |f| {
+        let a = a.clone();
+        lancer(async move { entrer_externe(&a, f.to_string()).await });
+    });
+    let a = app.clone();
+    etat.on_cancel_oauth(move || {
+        compte_serveur::annuler_connexion_externe();
+        let etat = a.ui.global::<AppState>();
+        etat.set_oauth_wait("".into());
+        etat.set_choice_busy(false);
+    });
+    let a = app.clone();
+    etat.on_choose_offline(move |pseudo| {
+        let pseudo = nettoyer_pseudo(&pseudo);
+        if pseudo.is_empty() {
+            return;
+        }
+        pseudos::ajouter(&pseudo);
+        settings::set(settings::LAST_PSEUDO, &pseudo);
+        compte_serveur::ne_plus_utiliser();
+        charger_pseudos(&a);
+        entrer(&a, "horsligne");
+    });
+    let a = app.clone();
+    etat.on_open_account_choice(move || ouvrir_choix(&a));
+    let a = app.clone();
+    // mode perf : allumé ou non, et les options de son menu (services::perf)
+    etat.set_perf_mode(crate::services::settings::get_bool(crate::services::settings::MODE_PERF, false));
+    afficher_perf(app, false);
+    {
+        let a = app.clone();
+        etat.on_perf_toggled(move || {
+            let etat = a.ui.global::<crate::AppState>();
+            let actif = !etat.get_perf_mode();
+            etat.set_perf_mode(actif);
+            crate::services::settings::set_bool(crate::services::settings::MODE_PERF, actif);
         });
+        let a = app.clone();
+        etat.on_perf_menu_ouvert(move || afficher_perf(&a, true));
+        let a = app.clone();
+        etat.on_perf_option(move |option, coche| {
+            let cle = match option.as_str() {
+                "applis" => settings::PERF_APPLIS,
+                "graphismes" => settings::PERF_GRAPHISMES,
+                "processeur" => settings::PERF_PROCESSEUR,
+                "bureaux" => settings::PERF_BUREAUX,
+                "pleinecran" => settings::PERF_PLEIN_ECRAN,
+                "vsync" => settings::PERF_VSYNC,
+                "fermer" => settings::PERF_FERMER,
+                _ => return,
+            };
+            settings::set_bool(cle, coche);
+            // les applications ouvertes : listées quand on coche l'option (pour choisir les exceptions)
+            afficher_perf(&a, option == "applis" && coche);
+        });
+        let a = app.clone();
+        etat.on_perf_exception(move |nom, ajouter| {
+            if ajouter {
+                perf::ajouter_exception(&nom);
+            } else {
+                perf::retirer_exception(&nom);
+            }
+            afficher_perf(&a, true);
+        });
+    }
+    etat.on_open_discord(|| crate::services::system_info::ouvrir(crate::services::app_info::DISCORD_INVITATION));
+    etat.on_open_site(move || {
+        let a = a.clone();
+        lancer(async move { ouvrir_site(&a).await });
     });
-    // liste unique : un compte Microsoft (on s'y connecte) ou un pseudo hors ligne
+    // liste unique : un compte Microsoft (on s'y connecte), un compte serveur ou un pseudo hors ligne
     let a = app.clone();
     s.on_all_selected(move |i| {
         let ms = account::comptes();
+        let serveur = compte_serveur::comptes();
         let i = i.max(0) as usize;
         if let Some(c) = ms.get(i) {
             if account::session().is_some_and(|s| s.uuid == c.uuid) {
                 return;
             }
+            compte_serveur::ne_plus_utiliser();
             let (a, uuid) = (a.clone(), c.uuid.clone());
             lancer(async move { changer_compte_microsoft(&a, uuid).await });
             return;
         }
-        let pseudo = a.home.borrow().pseudos.get(i - ms.len()).cloned();
+        if let Some(c) = serveur.get(i - ms.len()) {
+            // compte serveur : la session Microsoft se ferme (le compte reste enregistré)
+            compte_serveur::utiliser(&c.uuid);
+            if account::session().is_some() {
+                account::deconnecter();
+            }
+            session_changee(&a);
+            return;
+        }
+        let j = i - ms.len() - serveur.len();
+        let pseudo = a.home.borrow().pseudos.get(j).cloned();
         if let Some(p) = pseudo {
             settings::set(settings::LAST_PSEUDO, &p);
-            h(&a).set_account_index((i - ms.len()) as i32);
+            h(&a).set_account_index(j as i32);
             // hors ligne : la session Microsoft se ferme (le compte reste enregistré)
             if account::session().is_some() {
                 account::deconnecter();
             }
+            compte_serveur::ne_plus_utiliser();
             session_changee(&a);
         }
     });
@@ -218,7 +290,7 @@ pub fn installer(app: &Rc<App>) {
         a.home.borrow_mut().profil = profil;
         maj_mode_profil(&a);
     });
-    // Section Misty Client : Fabric + Misty Client, sur une des versions de Minecraft du mod
+    // Section SparnaCraft Client : Fabric + SparnaCraft Client, sur une des versions de Minecraft du mod
     maj_misty_client(app);
     let a = app.clone();
     s.on_misty_select(move |v| misty_choisir(&a, v.to_string()));
@@ -331,58 +403,288 @@ fn nettoyer_pseudo(texte: &str) -> String {
     texte.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_').take(16).collect()
 }
 
-/// Au démarrage, tant qu'aucune façon de jouer n'a été choisie : l'écran Premium | Hors ligne.
-/// Un compte Microsoft déjà connecté vaut le choix « premium » (pas de question).
-fn proposer_mode_compte(app: &Rc<App>) {
-    if !settings::get(settings::MODE_COMPTE).is_empty() {
-        return;
-    }
-    if account::session().is_some() || settings::get_bool(settings::PREMIUM, false) {
-        settings::set(settings::MODE_COMPTE, "premium");
-        return;
-    }
-    // captures d'écran de développement : seulement si on le demande (il cacherait les pages)
-    let capture = cfg!(debug_assertions) && std::env::var_os("MISTY_CAPTURE").is_some();
-    if capture && std::env::var_os("MISTY_CAPTURE_CHOIX").is_none() {
-        return;
-    }
-    app.ui.global::<AppState>().set_account_choice(true);
+/// Ouvre l'écran d'entrée (Serveur | Solo), avec le dernier compte serveur et le dernier pseudo.
+pub fn ouvrir_choix(app: &Rc<App>) {
+    let etat = app.ui.global::<AppState>();
+    etat.set_server_account(compte_serveur::compte_memorise().map(|c| c.pseudo).unwrap_or_default().into());
+    let dernier = settings::get(settings::LAST_PSEUDO);
+    etat.set_solo_pseudo(if dernier.is_empty() { pseudo_actuel(app) } else { dernier }.into());
+    etat.set_choice_error("".into());
+    etat.set_choice_busy(false);
+    etat.set_oauth_wait("".into());
+    super::settings::fermer(app);
+    etat.set_account_choice(true);
+    // les boutons Google, Discord, Microsoft : ceux que le serveur propose
+    let a = app.clone();
+    lancer(async move {
+        let liste = a.bg(compte_serveur::fournisseurs()).await;
+        let modele: Vec<slint::SharedString> = liste.into_iter().map(Into::into).collect();
+        a.ui.global::<AppState>().set_oauth_providers(slint::ModelRc::new(slint::VecModel::from(modele)));
+    });
 }
 
-/// Joueurs Mistly en ligne (le compteur du site) : lu au démarrage puis chaque minute.
-fn suivre_en_ligne(app: &Rc<App>) {
-    let a = Rc::downgrade(app);
-    let lire = move || {
-        let Some(a) = a.upgrade() else { return };
-        lancer(async move {
-            if let Ok((en_ligne, en_jeu)) = a.bg(crate::services::presence::en_ligne()).await {
-                h(&a).set_online_count(en_ligne.min(i32::MAX as u64) as i32);
-                h(&a).set_online_playing(en_jeu.min(i32::MAX as u64) as i32);
+/// Le joueur a choisi comment jouer : l'écran d'entrée se ferme, tout se met à jour. Sur un PC
+/// modeste, le mode performances est proposé (une seule fois).
+fn entrer(app: &Rc<App>, mode: &str) {
+    settings::set(settings::MODE_COMPTE, mode);
+    app.ui.global::<AppState>().set_account_choice(false);
+    session_changee(app);
+    if mode != "serveur" {
+        let a = app.clone();
+        lancer(async move { proposer_perf(&a).await });
+    }
+}
+
+// ───────────────────────── Mode performance ─────────────────────────
+
+/// Le menu du mode perf : les options cochées, les exceptions, l'alimentation ; avec `ouvertes`,
+/// la liste des applications ouvertes (à ajouter aux exceptions d'un clic).
+fn afficher_perf(app: &Rc<App>, ouvertes: bool) {
+    let o = perf::options();
+    let etat = app.ui.global::<AppState>();
+    etat.set_perf_applis(o.fermer_applis);
+    etat.set_perf_graphismes(o.graphismes);
+    etat.set_perf_processeur(o.processeur);
+    etat.set_perf_bureaux(o.bureaux);
+    etat.set_perf_plein_ecran(o.plein_ecran);
+    etat.set_perf_vsync(o.sans_vsync);
+    etat.set_perf_fermer(o.fermer_launcher);
+    etat.set_perf_exceptions(modele_textes(&o.exceptions));
+    etat.set_perf_secteur(match perf::sur_secteur() {
+        Some(true) => 1,
+        Some(false) => 2,
+        None => 0,
+    });
+    if ouvertes && o.fermer_applis {
+        let noms: Vec<String> = perf::applis_ouvertes(&o.exceptions).into_iter().map(|a| a.nom.to_lowercase()).collect();
+        etat.set_perf_ouvertes(modele_textes(&noms));
+    }
+}
+
+/// Ce que le mode perf a changé pour une partie, à remettre quand elle se termine.
+#[derive(Default)]
+pub struct PartiePerf {
+    /// le plan d'alimentation d'avant la partie
+    plan: Option<String>,
+    /// le jeu en priorité haute
+    pub priorite: bool,
+    /// le launcher s'est caché : il se ferme à la fin de la partie
+    fermer_launcher: bool,
+}
+
+/// Avant une partie, si le mode perf est allumé : réglages du jeu dans ces dossiers, applications
+/// ouvertes (après confirmation, avec leur liste), bureaux virtuels, plan d'alimentation.
+async fn perf_avant_partie(app: &Rc<App>, dossiers: &[std::path::PathBuf]) -> PartiePerf {
+    let Some(o) = perf::pour_partie() else { return PartiePerf::default() };
+    for d in dossiers {
+        perf::graphismes(d, &o);
+    }
+    if o.fermer_applis {
+        let ex = o.exceptions.clone();
+        let applis = app.bloquant(move || perf::applis_ouvertes(&ex)).await;
+        if !applis.is_empty() {
+            let noms = applis.iter().map(|a| a.nom.trim_end_matches(".exe").to_string()).collect::<Vec<_>>().join(", ");
+            if dialogs::confirmer(app, &loc::t("Perf_Fermer_Titre"), &loc::tf("Perf_Fermer_Texte", &[&noms]), Some(&loc::t("Perf_Fermer_Oui")), Some(&loc::t("Perf_Fermer_Non")), false).await {
+                perf::fermer_applis(&applis);
             }
+        }
+    }
+    if o.bureaux {
+        app.bloquant(perf::fermer_bureaux).await;
+    }
+    let plan = if o.processeur { app.bloquant(perf::processeur_a_fond).await } else { None };
+    PartiePerf { plan, priorite: o.processeur, fermer_launcher: o.fermer_launcher }
+}
+
+/// La partie est lancée : le launcher se cache s'il doit se fermer (il reste en mémoire pour
+/// suivre le jeu, puis se ferme quand la partie se termine).
+fn perf_partie_lancee(app: &Rc<App>, p: &PartiePerf) {
+    if p.fermer_launcher {
+        app.ui.global::<AppState>().set_perf_menu(false);
+        let _ = app.ui.hide();
+        journal::info("Mode performance : le launcher se cache pendant la partie et se fermera avec elle");
+    }
+}
+
+/// Après la partie : le plan d'alimentation d'avant ; le launcher caché se ferme. Peut être
+/// appelé depuis n'importe quel fil (le plan est remis tout de suite, la fermeture passe par
+/// la boucle de l'interface).
+fn perf_apres_partie(p: PartiePerf) {
+    if let Some(plan) = &p.plan {
+        perf::restaurer_plan(plan);
+    }
+    if p.fermer_launcher {
+        let _ = slint::invoke_from_event_loop(|| {
+            let _ = slint::quit_event_loop();
         });
-    };
-    lire();
-    let minuterie = slint::Timer::default();
-    minuterie.start(slint::TimerMode::Repeated, std::time::Duration::from_secs(60), lire);
-    std::mem::forget(minuterie);
+    }
+}
+
+/// PC de bureautique ou peu puissant (voir `system_info::pc_modeste`) : proposer le mode perf.
+async fn proposer_perf(app: &Rc<App>) {
+    if settings::get_bool(settings::PERF_PROPOSE, false) || settings::get_bool(settings::MODE_PERF, false) {
+        return;
+    }
+    let modeste = app.bg(async { crate::services::system_info::pc_modeste() }).await;
+    if !modeste {
+        return;
+    }
+    settings::set_bool(settings::PERF_PROPOSE, true);
+    let oui = dialogs::confirmer(
+        app,
+        &loc::t("Perf_Proposer_Titre"),
+        &loc::t("Perf_Proposer_Texte"),
+        Some(&loc::t("Perf_Proposer_Oui")),
+        Some(&loc::t("Commun_PlusTard")),
+        false,
+    )
+    .await;
+    if oui {
+        app.ui.global::<AppState>().set_perf_mode(true);
+        settings::set_bool(settings::MODE_PERF, true);
+    }
+}
+
+/// Connexion avec Google, Discord ou Microsoft depuis l'écran d'entrée (le compte est créé au besoin).
+async fn entrer_externe(app: &Rc<App>, fournisseur: String) {
+    let etat = app.ui.global::<AppState>();
+    if etat.get_choice_busy() {
+        return;
+    }
+    // le serveur ne propose pas (encore) ce fournisseur : on le dit, sans ouvrir le navigateur
+    use slint::Model;
+    let proposes = etat.get_oauth_providers();
+    if !(0..proposes.row_count()).any(|i| proposes.row_data(i).is_some_and(|f| f.as_str() == fournisseur)) {
+        let nom = match fournisseur.as_str() {
+            "google" => "Google",
+            "discord" => "Discord",
+            "microsoft" => "Microsoft",
+            autre => autre,
+        };
+        etat.set_choice_error(loc::t("Choix_Externe_Bientot").replace("{0}", nom).into());
+        return;
+    }
+    etat.set_choice_busy(true);
+    etat.set_choice_error("".into());
+    etat.set_oauth_wait(fournisseur.clone().into());
+    let f = fournisseur.clone();
+    let resultat = app.bg(async move { compte_serveur::connexion_externe(&f).await }).await;
+    // une autre tentative a pris la main (ou l'attente a été annulée) : rien à faire ici
+    if etat.get_oauth_wait().as_str() != fournisseur {
+        return;
+    }
+    etat.set_oauth_wait("".into());
+    etat.set_choice_busy(false);
+    match resultat {
+        Ok(Some(_)) => {
+            entrer(app, "serveur");
+            proposer_perf(app).await;
+            // un compte Google & co tout neuf n'a pas eu de formulaire : on lui demande son parrain
+            proposer_parrain(app).await;
+        }
+        Ok(None) => {}
+        Err(e) => etat.set_choice_error(format!("{e:#}").into()),
+    }
+}
+
+/// Connexion (ou création du compte puis connexion) depuis l'écran d'entrée. `inscription` : le
+/// pseudo du parrain (vide : personne) quand il faut créer le compte, `None` pour se connecter.
+async fn entrer_serveur(app: &Rc<App>, pseudo: String, mot_de_passe: String, inscription: Option<String>) {
+    let etat = app.ui.global::<AppState>();
+    if pseudo.is_empty() || mot_de_passe.is_empty() || etat.get_choice_busy() {
+        return;
+    }
+    etat.set_choice_busy(true);
+    etat.set_choice_error("".into());
+    let resultat = app
+        .bg(async move {
+            if let Some(parrain) = inscription {
+                compte_serveur::inscription(&pseudo, &mot_de_passe, &parrain).await
+            } else {
+                compte_serveur::connexion(&pseudo, &mot_de_passe).await
+            }
+        })
+        .await;
+    etat.set_choice_busy(false);
+    match resultat {
+        Ok(_) => {
+            entrer(app, "serveur");
+            proposer_perf(app).await;
+            // pas de parrain à demander (déjà donné, ou compte ancien) : on propose le site
+            if !proposer_parrain(app).await {
+                proposer_site(app).await;
+            }
+        }
+        Err(e) => etat.set_choice_error(format!("{e:#}").into()),
+    }
+}
+
+/// Ouvre le site du serveur dans le navigateur, déjà connecté si un compte serveur joue.
+pub async fn ouvrir_site(app: &Rc<App>) {
+    let adresse = app.bg(compte_serveur::adresse_site()).await;
+    crate::services::system_info::ouvrir(&adresse);
+}
+
+/// Un compte récent sans parrain : « Un ami t'a fait venir ? » une seule fois par compte (fichier
+/// parrainage-demande.txt du dossier de données). Oui : le site s'ouvre, déjà connecté, et demande
+/// le pseudo du parrain. Renvoie `true` si la question a été posée.
+pub async fn proposer_parrain(app: &Rc<App>) -> bool {
+    let Some(session) = compte_serveur::session() else { return false };
+    let fichier = crate::services::paths::data_dir().join("parrainage-demande.txt");
+    let deja = std::fs::read_to_string(&fichier).unwrap_or_default();
+    if deja.lines().any(|l| l.trim() == session.uuid) {
+        return false;
+    }
+    let a_declarer = app.bg(crate::services::amis::parrain_a_declarer()).await.unwrap_or(false);
+    if !a_declarer {
+        return false;
+    }
+    let _ = std::fs::write(&fichier, format!("{deja}{}\n", session.uuid));
+    let oui = dialogs::confirmer(app, &loc::t("Parrain_Titre"), &loc::t("Parrain_Texte"), Some(&loc::t("Parrain_Oui")), Some(&loc::t("Parrain_Non")), false).await;
+    if oui {
+        ouvrir_site(app).await;
+    }
+    true
+}
+
+/// Après une connexion au compte serveur (mot de passe) : ouvrir aussi le site, déjà connecté ?
+pub async fn proposer_site(app: &Rc<App>) {
+    let oui = dialogs::confirmer(
+        app,
+        &loc::t("Site_Proposer_Titre"),
+        &loc::t("Site_Proposer_Texte"),
+        Some(&loc::t("Site_Proposer_Oui")),
+        Some(&loc::t("Commun_PlusTard")),
+        false,
+    )
+    .await;
+    if oui {
+        ouvrir_site(app).await;
+    }
+}
+
+/// Ce que fait le joueur pendant une partie (présence vue par ses amis) : « Minecraft 1.21.11 »
+/// ou le nom du profil.
+pub fn partie_en_cours_texte(app: &App) -> String {
+    let profil = app.home.borrow().profil.as_ref().map(|p| p.nom.clone());
+    profil.unwrap_or_else(|| {
+        let v = h(app).get_card_version().to_string();
+        if v.is_empty() { "Minecraft".into() } else { format!("Minecraft {v}") }
+    })
 }
 
 pub async fn initialiser(app: &Rc<App>) {
-    suivre_en_ligne(app);
     charger_pseudos(app);
     maj_compte(app);
     charger_profils(app);
-    proposer_mode_compte(app);
-
-    // Connexion automatique en parallèle du chargement des versions
-    // (pas pendant les captures d'écran de développement : la fenêtre de connexion s'ouvrirait)
+    // à chaque lancement : Serveur ou Solo (pas pendant les captures d'écran de développement,
+    // sauf si on le demande : il cacherait les pages)
     let capture = cfg!(debug_assertions) && std::env::var_os("MISTY_CAPTURE").is_some();
-    if !capture && settings::get_bool(settings::PREMIUM, false) && account::session().is_none() {
-        let a = app.clone();
-        lancer(async move { se_connecter(&a).await });
+    if !capture || std::env::var_os("MISTY_CAPTURE_CHOIX").is_some() {
+        ouvrir_choix(app);
     }
 
-    // Mistly Client : la liste des jars de sa dernière release GitHub, lue pendant le chargement
+    // SparnaCraft Client : la liste des jars de sa dernière release GitHub, lue pendant le chargement
     // des versions (au plus 10 s : sans Internet, la liste gardée sert)
     let maj_client = app.rt.spawn(async { tokio::time::timeout(std::time::Duration::from_secs(10), client::actualiser()).await });
 
@@ -390,10 +692,10 @@ pub async fn initialiser(app: &Rc<App>) {
     charger_versions(app).await;
     match maj_client.await {
         Ok(Ok(Ok(true))) => maj_misty_client(app),
-        Ok(Ok(Err(e))) => journal::info(&format!("Mistly Client : liste des jars non lue ({e:#})")),
+        Ok(Ok(Err(e))) => journal::info(&format!("SparnaCraft Client : liste des jars non lue ({e:#})")),
         _ => {}
     }
-    // tout premier démarrage (rien de choisi avant) : Misty Client, sur sa version la plus récente
+    // tout premier démarrage (rien de choisi avant) : SparnaCraft Client, sur sa version la plus récente
     let premier = settings::get(settings::LAST_VERSION).is_empty() && settings::get(settings::MISTY_CHOISI).is_empty();
     if (premier || settings::get_bool(settings::MISTY_CHOISI, false)) && client::disponible() && app.home.borrow().profil.is_none() {
         misty_choisir(app, version_misty());
@@ -445,14 +747,19 @@ fn charger_pseudos(app: &Rc<App>) {
     maj_avatar(app);
 }
 
-/// La liste unique de l'accueil : comptes Microsoft, puis pseudos hors ligne (un pseudo qui existe
-/// aussi en compte Microsoft est marqué « hors ligne » pour les distinguer).
+/// La liste unique de l'accueil : comptes Microsoft, comptes serveur (marqués « serveur »), puis
+/// pseudos hors ligne (un pseudo qui existe aussi en compte Microsoft ou serveur est marqué
+/// « hors ligne » pour les distinguer).
 fn maj_liste_comptes(app: &Rc<App>) {
     let ms = account::comptes();
+    let serveur = compte_serveur::comptes();
     let hors_ligne = app.home.borrow().pseudos.clone();
     let mut noms: Vec<String> = ms.iter().map(|c| c.pseudo.clone()).collect();
+    for c in &serveur {
+        noms.push(format!("{} ({})", c.pseudo, loc::t("Home_Compte_Serveur").to_lowercase()));
+    }
     for p in &hors_ligne {
-        if ms.iter().any(|c| c.pseudo.eq_ignore_ascii_case(p)) {
+        if ms.iter().any(|c| c.pseudo.eq_ignore_ascii_case(p)) || serveur.iter().any(|c| c.pseudo.eq_ignore_ascii_case(p)) {
             noms.push(format!("{p} ({})", loc::t("Home_Compte_HorsLigne").to_lowercase()));
         } else {
             noms.push(p.clone());
@@ -460,38 +767,14 @@ fn maj_liste_comptes(app: &Rc<App>) {
     }
     let index = match account::session() {
         Some(s) => ms.iter().position(|c| c.uuid == s.uuid).map(|i| i as i32).unwrap_or(-1),
+        None if compte_serveur::utilise() => serveur.iter().position(|c| c.actif).map(|i| (ms.len() + i) as i32).unwrap_or(-1),
         None if hors_ligne.is_empty() => -1,
-        None => ms.len() as i32 + h(app).get_account_index().max(0),
+        None => (ms.len() + serveur.len()) as i32 + h(app).get_account_index().max(0),
     };
     h(app).set_all_accounts(modele_textes(&noms));
     h(app).set_all_index(index);
 }
 
-/// Ajoute un compte Microsoft de plus (fenêtre de connexion), qui devient le compte utilisé.
-async fn ajouter_compte_microsoft(app: &Rc<App>) {
-    h(app).set_ms_busy(true);
-    super::settings::occupe_microsoft(app, true);
-    if let Err(e) = app.bg(account::ajouter()).await {
-        dialogs::erreur(app, &loc::t("Compte_ConnexionImpossible"), &e.to_string()).await;
-    }
-    h(app).set_ms_busy(false);
-    super::settings::occupe_microsoft(app, false);
-    session_changee(app);
-}
-
-async fn se_connecter(app: &Rc<App>) {
-    h(app).set_ms_busy(true);
-    super::settings::occupe_microsoft(app, true);
-    let ancien = h(app).get_status().to_string();
-    statut(app, &loc::t("Home_ConnexionMicrosoft"));
-    if let Err(e) = app.bg(account::connecter()).await {
-        dialogs::erreur(app, &loc::t("Compte_ConnexionImpossible"), &e.to_string()).await;
-    }
-    h(app).set_ms_busy(false);
-    super::settings::occupe_microsoft(app, false);
-    statut(app, &ancien);
-    session_changee(app);
-}
 
 /// Passe sur un autre compte Microsoft déjà ajouté.
 pub async fn changer_compte_microsoft(app: &Rc<App>, uuid: String) {
@@ -507,14 +790,21 @@ pub async fn changer_compte_microsoft(app: &Rc<App>, uuid: String) {
 
 /// Connexion / déconnexion : met à jour l'accueil et les options.
 pub fn session_changee(app: &Rc<App>) {
+    // un compte Microsoft connecté joue : le compte serveur n'est plus choisi
+    if account::session().is_some() {
+        compte_serveur::ne_plus_utiliser();
+    }
     maj_compte(app);
     super::settings::maj_microsoft(app);
     super::skin::session_changee(app);
+    super::amis::compte_change(app);
 }
 
 fn maj_compte(app: &Rc<App>) {
     let session = account::session();
     h(app).set_premium(session.is_some());
+    h(app).set_serveur_actif(session.is_none() && compte_serveur::utilise());
+    h(app).set_skin_editable(session.is_some() || compte_serveur::utilise());
     let courant = session.as_ref().map(|s| s.uuid.clone()).unwrap_or_default();
     h(app).set_premium_name(session.map(|s| s.pseudo).unwrap_or_default().into());
     let comptes = account::comptes();
@@ -522,11 +812,17 @@ fn maj_compte(app: &Rc<App>) {
     let noms: Vec<String> = comptes.into_iter().map(|c| c.pseudo).collect();
     h(app).set_ms_names(modele_textes(&noms));
     maj_liste_comptes(app);
+    h(app).set_player_name(pseudo_actuel(app).into());
     maj_avatar(app);
+    // en ligne sur SparnaCraft, Horizon ne propose que le build du serveur
+    horizon_afficher(app);
 }
 
 pub fn pseudo_actuel(app: &App) -> String {
     if let Some(s) = account::session() {
+        return s.pseudo;
+    }
+    if let Some(s) = compte_serveur::session() {
         return s.pseudo;
     }
     let i = h(app).get_account_index();
@@ -536,12 +832,13 @@ pub fn pseudo_actuel(app: &App) -> String {
         .get(i.max(0) as usize)
         .filter(|p| !p.is_empty())
         .cloned()
-        .unwrap_or_else(|| "Mistly".into())
+        .unwrap_or_else(|| "Joueur".into())
 }
 
 /// Tête du skin (mc-heads.net). Si le téléchargement échoue, le bloc d'herbe reste visible.
 fn maj_avatar(app: &Rc<App>) {
     let pseudo = pseudo_actuel(app);
+    h(app).set_player_name(pseudo.clone().into());
     let a = app.clone();
     let premium = account::session().is_some();
     // petite image du statut Discord : la tête de ce compte
@@ -571,14 +868,29 @@ fn maj_avatar(app: &Rc<App>) {
             }
             return;
         }
-        let url = format!("https://mc-heads.net/avatar/{}/64", urlencoding::encode(&pseudo));
-        let image = images::depuis_url(&a, &url).await;
+        // compte serveur ou solo : le skin du serveur (sinon Steve)
+        let uuid = uuid_skin(&a);
+        let tete = a
+            .bg(async move {
+                let png = compte_serveur::skin_de(&uuid).await.map(|(png, _)| png).unwrap_or_else(|| include_bytes!("../../assets/steve.png").to_vec());
+                crate::services::skins::rendre_tete(&png)
+            })
+            .await;
         if pseudo_actuel(&a) != pseudo {
             return; // le compte a changé entre-temps
         }
-        h(&a).set_has_avatar(image.is_some());
-        h(&a).set_avatar(image.unwrap_or_default());
+        h(&a).set_has_avatar(tete.is_some());
+        h(&a).set_avatar(tete.map(|t| slint::Image::from_rgba8(images::tampon(&t))).unwrap_or_default());
     });
+}
+
+/// UUID dont le serveur garde le skin : celui du compte serveur, ou en solo celui du pseudo (le
+/// même que le compte serveur du même nom : UUID « hors ligne » des deux côtés).
+pub fn uuid_skin(app: &App) -> String {
+    match compte_serveur::session() {
+        Some(s) => s.uuid,
+        None => account::uuid_hors_ligne(&pseudo_actuel(app)),
+    }
 }
 
 // ───────────────────────── Profils ─────────────────────────
@@ -959,7 +1271,12 @@ async fn jouer(app: &Rc<App>) {
         let mode_rapide = e.modes.get(h(app).get_mode_index().max(0) as usize).cloned().unwrap_or_else(|| loaders::VANILLA.into());
         let instance = e.profil.clone();
         let version = instance.as_ref().map(|i| i.version_mc.clone()).unwrap_or_else(|| e.version_choisie.clone());
-        let mode = instance.as_ref().map(|i| i.loader.clone()).unwrap_or(mode_rapide);
+        let mut mode = instance.as_ref().map(|i| i.loader.clone()).unwrap_or(mode_rapide);
+        // shaders du jeu rapide : une version normale part avec Fabric (Iris en a besoin), si
+        // Fabric existe pour elle
+        if instance.is_none() && shaders::actifs() && mode == loaders::VANILLA && e.modes.iter().any(|m| m == loaders::FABRIC) {
+            mode = loaders::FABRIC.to_string();
+        }
         (instance, version, mode)
     };
     if version.is_empty() || app.home.borrow().installation_en_cours {
@@ -973,10 +1290,49 @@ async fn jouer(app: &Rc<App>) {
     if account::session().is_some() {
         app.bg(account::session_pour_jouer()).await;
     }
-    let joueur = joueur_actuel(app);
+    // compte serveur : jeton vérifié (renouvelé au besoin) et authlib-injector prêt
+    let serveur = if account::session().is_none() && compte_serveur::utilise() {
+        let preparation = app
+            .bg(async {
+                let session = compte_serveur::session_pour_jouer().await?;
+                let agent = compte_serveur::arguments_injecteur().await?;
+                Ok::<_, anyhow::Error>((session, agent))
+            })
+            .await;
+        match preparation {
+            Ok(p) => Some(p),
+            Err(e) => {
+                dialogs::erreur(app, &loc::t("Serveur_LancementImpossible"), &format!("{e:#}")).await;
+                app.home.borrow_mut().installation_en_cours = false;
+                h(app).set_play_enabled(true);
+                h(app).set_selectors_enabled(true);
+                session_changee(app);
+                return;
+            }
+        }
+    } else {
+        None
+    };
+    // solo : authlib-injector aussi, pour que le jeu prenne le skin du serveur (celui du compte du
+    // même pseudo) ; sans lui (téléchargement impossible), la partie se lance quand même
+    let solo = if serveur.is_none() && account::session().is_none() && compte_serveur::configure() {
+        match app.bg(compte_serveur::arguments_injecteur()).await {
+            Ok(a) => a,
+            Err(e) => {
+                journal::info(&format!("Solo sans authlib-injector ({e:#}) : skin par défaut"));
+                Vec::new()
+            }
+        }
+    } else {
+        Vec::new()
+    };
+    let mut joueur = joueur_actuel(app, serveur);
+    if joueur.arguments_java.is_empty() {
+        joueur.arguments_java = solo;
+    }
     let nom = match &instance {
         Some(i) => i.nom.clone(),
-        None if misty => format!("Mistly {version}"),
+        None if misty => format!("SparnaCraft {version}"),
         None => format!("{version} {mode}"),
     };
     afficher_progression(app, 0.0, &loc::tf("Home_Preparation", &[&nom]));
@@ -996,6 +1352,18 @@ async fn jouer(app: &Rc<App>) {
 
     match resultat {
         Ok(installee) => {
+            // jeu rapide : Iris et Sodium posés (shaders) ou retirés ; un échec n'empêche pas de jouer
+            if instance.is_none() {
+                let actif = shaders::actifs() && mode == loaders::FABRIC;
+                if actif {
+                    afficher_progression(app, 100.0, &loc::t("Shaders_Preparation"));
+                }
+                let v = version.clone();
+                if let Err(e) = app.bg(async move { shaders::preparer(&v, actif).await }).await {
+                    journal::info(&format!("Shaders non installés ({e:#})"));
+                    dialogs::erreur(app, &loc::t("Shaders_Erreur"), &format!("{e:#}")).await;
+                }
+            }
             afficher_progression(app, 100.0, &loc::t("Home_Lancement"));
             lancer_jeu(app, &version, &mode, installee, instance, joueur, misty).await;
         }
@@ -1019,13 +1387,26 @@ async fn jouer(app: &Rc<App>) {
     s.set_percent_text("".into());
 }
 
-/// Le compte choisi maintenant : la session Microsoft, sinon le pseudo hors ligne.
-fn joueur_actuel(app: &App) -> launch::Joueur {
-    match account::session() {
-        Some(s) => launch::Joueur { pseudo: s.pseudo, uuid: s.uuid, jeton: s.jeton, xuid: s.xuid, type_compte: "msa".into() },
-        None => {
+/// Le compte choisi maintenant : la session Microsoft, sinon le compte serveur (préparé par
+/// `jouer`), sinon le pseudo hors ligne.
+fn joueur_actuel(app: &App, serveur: Option<(compte_serveur::Session, Vec<String>)>) -> launch::Joueur {
+    match (account::session(), serveur) {
+        (Some(s), _) => {
+            launch::Joueur { pseudo: s.pseudo, uuid: s.uuid, jeton: s.jeton, xuid: s.xuid, type_compte: "msa".into(), arguments_java: Vec::new() }
+        }
+        (None, Some((s, agent))) => {
+            launch::Joueur { pseudo: s.pseudo, uuid: s.uuid, jeton: s.jeton, xuid: String::new(), type_compte: "mojang".into(), arguments_java: agent }
+        }
+        (None, None) => {
             let pseudo = pseudo_actuel(app);
-            launch::Joueur { uuid: account::uuid_hors_ligne(&pseudo), pseudo, jeton: "0".into(), xuid: String::new(), type_compte: "legacy".into() }
+            launch::Joueur {
+                uuid: account::uuid_hors_ligne(&pseudo),
+                pseudo,
+                jeton: "0".into(),
+                xuid: String::new(),
+                type_compte: "legacy".into(),
+                arguments_java: Vec::new(),
+            }
         }
     }
 }
@@ -1041,10 +1422,10 @@ async fn lancer_jeu(app: &Rc<App>, version: &str, mode: &str, installee: install
 
     let titre = match &instance {
         Some(i) => format!("{} · {version} {mode}", i.nom),
-        None if misty => format!("Mistly {version} · Mistly Client"),
+        None if misty => format!("SparnaCraft {version} · SparnaCraft Client"),
         None => format!("Minecraft {version} · {mode}"),
     };
-    // Misty Client : posé dans les mods du profil s'il le supporte, retiré sinon (toujours posé
+    // SparnaCraft Client : posé dans les mods du profil s'il le supporte, retiré sinon (toujours posé
     // quand on lance la version Misty)
     let voulu = misty || instance.as_ref().map(client::voulu).unwrap_or_else(client::active);
     // le jar de cette version, téléchargé depuis GitHub la première fois
@@ -1058,7 +1439,7 @@ async fn lancer_jeu(app: &Rc<App>, version: &str, mode: &str, installee: install
         match app.bg(async move { client::telecharger(&v).await }).await.and_then(|chemin| Ok(std::fs::read(chemin)?)) {
             Ok(octets) => Some(octets),
             Err(e) => {
-                journal::info(&format!("Mistly Client non téléchargé ({e:#}) : la partie démarre sans le mettre à jour"));
+                journal::info(&format!("SparnaCraft Client non téléchargé ({e:#}) : la partie démarre sans le mettre à jour"));
                 None
             }
         }
@@ -1069,15 +1450,22 @@ async fn lancer_jeu(app: &Rc<App>, version: &str, mode: &str, installee: install
     client::ecrire_lien();
     // serveurs et barres d'objets : les mêmes dans toutes les versions et tous les profils
     crate::services::partage::avant_partie(&options.dossier_jeu);
+    // touches ZQSD, luminosité, réglages qui coûtent sans se voir : une fois par dossier de jeu
+    perf::reglages_tous_les_joueurs(&options.dossier_jeu, version);
     let dossier_partie = options.dossier_jeu.clone();
     let partie = journal::nouvelle_partie(&titre);
     if super::console::auto() {
         super::console::ouvrir(app);
     }
+    // mode perf : réglages du jeu, applications, bureaux, processeur (remis à la fin de la partie)
+    let mut perf_partie = perf_avant_partie(app, std::slice::from_ref(&dossier_partie)).await;
     let resultat = app.bloquant(move || launch::lancer(&McDirs::misty(), &installee, &options)).await;
     let mut processus = match resultat {
         Ok(p) => p,
         Err(e) => {
+            // pas de partie : le plan d'alimentation revient, le launcher reste là
+            perf_partie.fermer_launcher = false;
+            perf_apres_partie(perf_partie);
             journal::ajouter(partie, &format!("{e:#}"), journal::ERREUR);
             journal::fin(partie, Some(-1));
             statut(app, &loc::t("Home_EchecLancement"));
@@ -1085,6 +1473,12 @@ async fn lancer_jeu(app: &Rc<App>, version: &str, mode: &str, installee: install
             return;
         }
     };
+    // l'icône SparnaCraft sur la fenêtre du jeu, quel que soit le chargeur
+    crate::services::icone_jeu::suivre(processus.id());
+    if perf_partie.priorite {
+        perf::priorite_haute(&processus);
+    }
+    perf_partie_lancee(app, &perf_partie);
     let fils = journal::suivre(partie, &mut processus, None);
     telemetry::evenement("game_start", serde_json::json!({ "minecraft": version, "loader": mode, "profile": instance.is_some() }));
     let (v_tel, m_tel, pseudo_tel) = (version.to_string(), mode.to_string(), pseudo_joueur.clone());
@@ -1110,6 +1504,7 @@ async fn lancer_jeu(app: &Rc<App>, version: &str, mode: &str, installee: install
             let _ = f.join();
         }
         journal::fin(partie, code);
+        perf_apres_partie(perf_partie);
         crate::services::partage::apres_partie(&dossier_partie);
         let etat = journal::etat(partie).unwrap_or_default();
         // Stop de la console, Alt+F4 : pas un plantage
@@ -1189,7 +1584,8 @@ fn taille_mo(octets: u64) -> String {
 }
 
 /// Liste des builds : ceux de GitHub, plus ceux installés qui n'y sont plus (les nightlies ne restent
-/// que quelques jours sur GitHub).
+/// que quelques jours sur GitHub). En ligne sur SparnaCraft (compte serveur), seulement le build du
+/// serveur (`market-…`, avec le market, la borne et le marchand), choisi d'office.
 fn horizon_afficher(app: &App) {
     let installes = horizon::installes();
     let mut lignes: Vec<crate::HorizonBuild> = app
@@ -1217,12 +1613,17 @@ fn horizon_afficher(app: &App) {
         }
     }
     let s = h(app);
+    let en_ligne = s.get_serveur_actif();
+    if en_ligne {
+        lignes.retain(|l| horizon::est_build_serveur(&l.tag));
+    }
     // build choisi : installé, ou dans la liste de GitHub (il sera téléchargé au lancement) ; la
     // liste n'est pas encore chargée : on le garde
     let choisi = s.get_horizon_build().to_string();
     let charge = !app.home.borrow().horizon_builds.is_empty();
-    if choisi.is_empty() || (charge && !lignes.iter().any(|l| l.tag == choisi.as_str())) {
-        let nouveau = installes.first().cloned().unwrap_or_default();
+    let hors_liste = (charge || en_ligne) && !lignes.iter().any(|l| l.tag == choisi.as_str());
+    if choisi.is_empty() || hors_liste {
+        let nouveau = lignes.iter().find(|l| l.installed).map(|l| l.tag.to_string()).unwrap_or_default();
         settings::set(settings::HORIZON_BUILD, &nouveau);
         s.set_horizon_build(nouveau.into());
     }
@@ -1233,7 +1634,7 @@ fn horizon_afficher(app: &App) {
     let rangs: Vec<i32> = lignes
         .iter()
         .map(|l| {
-            if filtre == 0 || (filtre == 1) == l.nightly {
+            if en_ligne || filtre == 0 || (filtre == 1) == l.nightly {
                 n += 1;
                 n - 1
             } else {
@@ -1316,7 +1717,7 @@ async fn horizon_supprimer(app: &Rc<App>, tag: String) {
     horizon_afficher(app);
 }
 
-/// La liste des jars de Mistly Client (sa release GitHub) est connue ou a changé : le choix de
+/// La liste des jars de SparnaCraft Client (sa release GitHub) est connue ou a changé : le choix de
 /// version, les options et l'onglet Skin suivent.
 fn maj_misty_client(app: &App) {
     let s = h(app);
@@ -1345,7 +1746,7 @@ fn version_misty() -> String {
 }
 
 /// Cette version Misty devient le jeu lancé par JOUER : jeu rapide sur cette version, en Fabric,
-/// avec Misty Client (même si le réglage « Misty Client en jeu » est coupé).
+/// avec SparnaCraft Client (même si le réglage « SparnaCraft Client en jeu » est coupé).
 fn misty_choisir(app: &Rc<App>, version: String) {
     if !client::existe(&version) {
         return;
@@ -1405,7 +1806,26 @@ async fn horizon_jouer(app: &Rc<App>) {
     // compte Microsoft : session en ligne (avec un jeton qui tiendra la partie) ; sinon hors ligne,
     // sous le pseudo choisi
     let compte = if account::session().is_some() { app.bg(account::session_pour_jouer()).await } else { None };
-    let pseudo = compte.as_ref().map(|c| c.pseudo.clone()).unwrap_or_else(|| pseudo_actuel(app));
+    // compte serveur : Horizon joue connecté au serveur d'authentification (HORIZON_API_DISCOVERY),
+    // avec le jeton du compte : il rejoint le serveur et y lit les skins et les capes
+    let serveur = if compte.is_none() && compte_serveur::utilise() {
+        match app.bg(compte_serveur::session_pour_jouer()).await {
+            Ok(s) => Some(s),
+            Err(e) => {
+                dialogs::erreur(app, &loc::t("Serveur_LancementImpossible"), &format!("{e:#}")).await;
+                session_changee(app);
+                return;
+            }
+        }
+    } else {
+        None
+    };
+    let pseudo = compte
+        .as_ref()
+        .map(|c| c.pseudo.clone())
+        .or_else(|| serveur.as_ref().map(|s| s.pseudo.clone()))
+        .unwrap_or_else(|| pseudo_actuel(app));
+    horizon_afficher(app);
     let tag = h(app).get_horizon_build().to_string();
     if tag.is_empty() {
         horizon_ouvrir_panneau(app);
@@ -1463,7 +1883,12 @@ async fn horizon_jouer(app: &Rc<App>) {
         afficher_progression(app, 100.0, &loc::t("Hz_Lancement"));
         discord::definir(discord::Statut::EnJeu { version: exigences.minecraft.clone(), mode: format!("Horizon {tag}"), pseudo: pseudo.clone() });
         app.home.borrow_mut().jeux_en_cours += 1;
-        let session = compte.as_ref().map(|c| horizon::Session { pseudo: c.pseudo.clone(), uuid: c.uuid.clone(), jeton: c.jeton.clone(), xuid: c.xuid.clone() });
+        let session = match (&compte, &serveur) {
+            (Some(c), _) => Some(horizon::Session { pseudo: c.pseudo.clone(), uuid: c.uuid.clone(), jeton: c.jeton.clone(), xuid: c.xuid.clone() }),
+            (None, Some(s)) => Some(horizon::Session { pseudo: s.pseudo.clone(), uuid: s.uuid.clone(), jeton: s.jeton.clone(), xuid: String::new() }),
+            (None, None) => None,
+        };
+        let discovery = serveur.as_ref().map(|_| compte_serveur::adresse_discovery());
         let b = build.clone();
         let ex = exigences.clone();
         let p = pseudo.clone();
@@ -1477,7 +1902,43 @@ async fn horizon_jouer(app: &Rc<App>) {
         s.set_play_text(loc::t("Home_Bouton_Jouer").into());
         s.set_play_enabled(true);
         s.set_selectors_enabled(true);
-        let fin = app.bloquant(move || horizon::jouer(partie, &b, &ex, session.as_ref(), &p)).await;
+        // le skin et la cape du serveur (le compte du même pseudo), en fichiers : en solo, et aussi en
+        // ligne avec un compte serveur (les serveurs « crack » n'envoient pas de skin). Un compte
+        // Microsoft a son skin chez Mojang.
+        let apparence = if compte.is_none() {
+            let uuid = uuid_skin(app);
+            app.bg(async move {
+                let mut apparence = horizon::Apparence::default();
+                let Some(profil) = compte_serveur::profil_skin(&uuid).await else { return apparence };
+                if !profil.skin_url.is_empty() {
+                    if let Ok(png) = crate::services::skins::telecharger(&profil.skin_url).await {
+                        let fichier = horizon::dossier().join("skin-joueur.png");
+                        if std::fs::write(&fichier, png).is_ok() {
+                            apparence.skin = Some((fichier, profil.fin));
+                        }
+                    }
+                }
+                if let Some(cape) = profil.capes.iter().find(|c| c.active) {
+                    if let Ok(png) = crate::services::skins::telecharger(&cape.url).await {
+                        let fichier = horizon::dossier().join("cape-joueur.png");
+                        if std::fs::write(&fichier, png).is_ok() {
+                            apparence.cape = Some(fichier);
+                        }
+                    }
+                }
+                apparence
+            })
+            .await
+        } else {
+            horizon::Apparence::default()
+        };
+        // touches ZQSD, luminosité, réglages qui coûtent sans se voir : une fois
+        perf::reglages_tous_les_joueurs(&horizon::dossier_jeu(), &ex.minecraft);
+        // mode perf : réglages du jeu, applications, bureaux, processeur (remis à la fin de la partie)
+        let perf_partie = perf_avant_partie(app, &[horizon::dossier_jeu()]).await;
+        perf_partie_lancee(app, &perf_partie);
+        let fin = app.bloquant(move || horizon::jouer(partie, &b, &ex, session.as_ref(), &p, &apparence, discovery.as_deref())).await;
+        perf_apres_partie(perf_partie);
         let etat = journal::etat(partie).unwrap_or_default();
         let plante = etat.plantee();
         telemetry::evenement(

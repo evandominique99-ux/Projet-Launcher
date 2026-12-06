@@ -41,10 +41,62 @@ export global AppState {
     in property <bool> nav-packs: true;
     in property <bool> nav-amis: true;
     in property <bool> nav-dossier: true;
-    /// Premier lancement : écran partagé en deux, Premium (compte Microsoft) ou Hors ligne (pseudo)
+    /// Tuile « Logs » (la console du jeu) en haut de la fenêtre
+    in property <bool> nav-logs: true;
+    /// Écran d'entrée (à chaque lancement) : jouer au serveur (compte serveur) ou en solo (pseudo)
     in-out property <bool> account-choice;
-    callback choose-premium();
+    /// Dernier compte serveur utilisé : « Continuer en tant que … » (vide : aucun)
+    in property <string> server-account;
+    /// Pseudo proposé pour le solo (le dernier utilisé)
+    in-out property <string> solo-pseudo;
+    /// Connexion au serveur en cours, et son erreur
+    in property <bool> choice-busy;
+    in-out property <string> choice-error;
+    callback choose-server-continue();
+    callback choose-server-login(string, string);
+    // pseudo, mot de passe, pseudo du parrain (vide : personne)
+    callback choose-server-register(string, string, string);
     callback choose-offline(string);
+    /// Connexions Google, Discord, Microsoft proposées par le serveur ("google", "discord", "microsoft")
+    in property <[string]> oauth-providers;
+    /// Connexion Google & co en cours dans le navigateur ("" : aucune)
+    in property <string> oauth-wait;
+    callback choose-server-oauth(string);
+    callback cancel-oauth();
+    /// Revenir à l'écran d'entrée (tuile du compte)
+    callback open-account-choice();
+    /// Ouvre le site du serveur (déjà connecté si un compte serveur joue)
+    callback open-site();
+    /// Ouvre l'invitation au serveur Discord de SparnaCraft
+    callback open-discord();
+    /// Mode perf (bouton de la barre du haut), gardé dans les réglages ; son menu (ui/perf.slint)
+    in-out property <bool> perf-mode;
+    callback perf-toggled();
+    /// Le menu du mode perf est ouvert ; le launcher y remet à jour les applications ouvertes
+    in-out property <bool> perf-menu;
+    callback perf-menu-ouvert();
+    /// Les options cochées (services::perf)
+    in property <bool> perf-applis;
+    in property <bool> perf-graphismes;
+    in property <bool> perf-processeur;
+    in property <bool> perf-bureaux;
+    in property <bool> perf-plein-ecran;
+    in property <bool> perf-vsync;
+    in property <bool> perf-fermer;
+    /// Applications à ne jamais fermer, et celles ouvertes en ce moment (à ajouter d'un clic)
+    in property <[string]> perf-exceptions;
+    in property <[string]> perf-ouvertes;
+    /// Alimentation : 0 inconnue ou PC fixe · 1 sur secteur · 2 sur batterie
+    in property <int> perf-secteur;
+    /// Coche ou décoche une option (« applis », « graphismes », « processeur », « bureaux »,
+    /// « pleinecran », « vsync », « fermer »)
+    callback perf-option(string, bool);
+    /// Ajoute (true) ou retire (false) une exception
+    callback perf-exception(string, bool);
+    /// Petite fenêtre discrète : activer les mises à jour automatiques ?
+    in-out property <bool> update-offer;
+    /// 0 oui · 1 non (redemandé au prochain lancement) · 2 ne plus me le rappeler
+    callback update-offer-answer(int);
     in property <string> version-text;
     /// Fenêtre agrandie (plein écran fenêtré)
     in property <bool> maximized;
@@ -54,7 +106,7 @@ export global AppState {
     in property <[image]> scene-ridges;
     in property <image> scene-stars;
     in property <image> scene-twinkle;
-    /// Écran de chargement (comme celui de Misty Client) : la scène nette, jamais floutée, et le
+    /// Écran de chargement (comme celui de SparnaCraft Client) : la scène nette, jamais floutée, et le
     /// logo pixel (nuage + MISTY)
     in property <[image]> loading-ridges;
     in property <image> loading-stars;
@@ -159,14 +211,14 @@ export global HomeState {
     // ── Horizon (Minecraft 26.3 en Rust) : builds téléchargés depuis GitHub, lancés par Misty ──
     /// Horizon est choisi : la barre du bas et JOUER le lancent
     in-out property <bool> horizon-selected;
-    /// Versions Misty (Fabric + Misty Client) : proposées si le mod est dans l'exe
+    /// Versions Misty (Fabric + SparnaCraft Client) : proposées si le mod est dans l'exe
     in property <bool> misty-available;
-    /// Versions de Minecraft où Misty Client existe, la plus récente d'abord
+    /// Versions de Minecraft où SparnaCraft Client existe, la plus récente d'abord
     in property <[string]> misty-versions;
     /// Version Misty choisie ("26.3")
     in property <string> misty-mc;
     in property <image> misty-art;
-    /// JOUER lance Misty (jeu rapide sur la version du mod, Fabric, Misty Client)
+    /// JOUER lance Misty (jeu rapide sur la version du mod, Fabric, SparnaCraft Client)
     in-out property <bool> misty-selected;
     /// Fenêtre de choix ouverte sur Misty
     in-out property <bool> picker-misty;
@@ -209,7 +261,7 @@ export global HomeState {
     in property <[NewsItem]> news-items;
     /// News affichée dans le carrousel
     in-out property <int> news-index: 0;
-    /// joueurs Mistly en ligne en ce moment, et combien sont en jeu (-1 : pas encore connu)
+    /// joueurs SparnaCraft en ligne en ce moment, et combien sont en jeu (-1 : pas encore connu)
     in property <int> online-count: -1;
     in property <int> online-playing: 0;
     callback news-open(int);
@@ -217,6 +269,14 @@ export global HomeState {
     in-out property <int> account-index;
     in property <bool> premium;
     in property <string> premium-name;
+    /// Un compte serveur (pseudo + mot de passe, sans Microsoft) joue
+    in property <bool> serveur-actif;
+    /// Pseudo du joueur (compte serveur ou pseudo solo)
+    in property <string> player-name;
+    /// La carte « Boutique » de l'accueil : ouvre la page Soutenir du site
+    callback ouvrir-boutique();
+    /// Le skin peut être changé (compte serveur connecté) : sinon l'onglet Skin explique pourquoi
+    in property <bool> skin-editable;
     in property <bool> ms-busy;
     in property <[string]> ms-names;
     in-out property <int> ms-index;
@@ -356,7 +416,7 @@ export global InstanceState {
 
     /// Profil créé depuis un modpack connu (Modrinth / CurseForge) : il peut être mis à jour
     in property <bool> is-modpack;
-    // Misty Client dans ce profil : la case n'apparaît que pour un profil Fabric d'une version où le mod existe
+    // SparnaCraft Client dans ce profil : la case n'apparaît que pour un profil Fabric d'une version où le mod existe
     in property <bool> misty-available;
     in-out property <bool> misty-on;
     callback misty-toggled(bool);
@@ -484,6 +544,12 @@ export global SettingsState {
     in property <string> ms-state;
     in property <bool> ms-connected;
     in property <bool> ms-busy;
+    /// Comptes serveur (pseudo + mot de passe), et la saisie de connexion / inscription
+    in property <[MsCompte]> srv-accounts;
+    in property <string> srv-state;
+    in property <bool> srv-busy;
+    in-out property <string> srv-pseudo;
+    in-out property <string> srv-password;
     in-out property <bool> shortcut-enabled;
     in property <string> shortcut-path;
     in property <[LangItem]> langs;
@@ -509,6 +575,13 @@ export global SettingsState {
     callback ms-forget(string);
     callback disconnect();
     callback disconnect-all();
+    /// Mises à jour du launcher installées sans demander
+    in-out property <bool> auto-update;
+    callback auto-update-toggled(bool);
+    callback srv-login();
+    callback srv-register();
+    callback srv-switch(string);
+    callback srv-forget(string);
     callback shortcut-toggled(bool);
     callback choose-shortcut();
     callback recreate-shortcut();
@@ -528,7 +601,7 @@ export global SettingsState {
     callback share-game-data-toggled(bool);
     /// Barre latérale : affiche ou masque un onglet ("skin", "profils", "notes", "packs", "amis", "dossier")
     callback sidebar-toggled(string, bool);
-    /// Misty Client (le mod en jeu) : dans cet exe ou non, sa version de Minecraft, et le réglage
+    /// SparnaCraft Client (le mod en jeu) : dans cet exe ou non, sa version de Minecraft, et le réglage
     in property <bool> misty-client-available;
     in property <string> misty-client-mc;
     in-out property <bool> misty-client: true;
@@ -565,7 +638,7 @@ export struct ChangelogSection {
     lines: [string],
     /// Pour chaque ligne : -1 intertitre (« ### … »), 0 ligne simple, 1 nouveauté, 2 correction
     kinds: [int],
-    /// Pour chaque ligne : 0 partie launcher, 1 partie Misty Client (en jeu)
+    /// Pour chaque ligne : 0 partie launcher, 1 partie SparnaCraft Client (en jeu)
     parts: [int],
     /// Première ligne des notes (version repliée dans la frise)
     summary: string,
@@ -581,7 +654,7 @@ export global ChangelogState {
     in property <[ChangelogSection]> sections;
     /// Version ouverte dans la frise (-1 : aucune)
     in-out property <int> selected: 0;
-    /// Filtre des notes : 0 tout, 1 nouveautés, 2 corrections, 3 launcher, 4 Misty Client
+    /// Filtre des notes : 0 tout, 1 nouveautés, 2 corrections, 3 launcher, 4 SparnaCraft Client
     in-out property <int> filter: 0;
     callback open-url(string);
 }
@@ -601,6 +674,10 @@ export struct PackCard {
 
 export global PacksState {
     in property <[PackCard]> list;
+    /// Shaders dans le jeu rapide (Fabric + Iris + Sodium installés au lancement)
+    in-out property <bool> shaders;
+    callback shaders-toggled(bool);
+    callback shaders-folder();
     in-out property <bool> creating;
     in-out property <string> create-name;
     in-out property <string> create-desc;
@@ -708,25 +785,45 @@ export global EditorState {
 export struct FriendCard {
     uuid: string,
     name: string,
-    head: image,
-    has-head: bool,
-    online: bool,
+    /// première lettre du pseudo (pastille)
+    initial: string,
+    /// 0 en jeu · 1 en ligne · 2 hors ligne
+    status: int,
+    /// « Minecraft 1.21.11 » pendant une partie
+    detail: string,
+}
+
+/// Demande d'ami (reçue ou envoyée).
+export struct FriendRequest {
+    uuid: string,
+    name: string,
+    initial: string,
 }
 
 export global FriendsState {
-    /// En ligne d'abord, puis par nom
+    /// Compte serveur connecté : sans lui, pas d'amis
+    in property <bool> available;
+    /// Onglet affiché : 0 tous · 1 en ligne · 2 demandes
+    in-out property <int> tab: 0;
+    /// En jeu, puis en ligne, puis hors ligne ; par nom
     in property <[FriendCard]> list;
+    in property <[FriendRequest]> incoming;
+    in property <[FriendRequest]> outgoing;
     in property <int> online-count;
-    /// false : pas de jeton Misty, on ne sait pas qui est en ligne
-    in property <bool> status-known: true;
+    /// Erreur du dernier chargement (serveur injoignable…)
+    in property <string> error;
     in property <bool> refreshing;
     in property <bool> adding;
     in-out property <string> name;
-    /// Retour du dernier ajout (vide : rien à dire)
+    /// Retour de la dernière action (vide : rien à dire)
     in-out property <string> message;
     in property <bool> message-error;
 
     callback add();
-    callback remove(string);
+    callback remove(string, string);
+    callback accept(string);
+    callback decline(string);
     callback refresh();
+    /// Pas de compte serveur : ouvre l'écran de connexion
+    callback sign-in();
 }

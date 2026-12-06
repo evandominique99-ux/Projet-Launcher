@@ -1,0 +1,116 @@
+/* Site SparnaCraft : la bulle du support (site/support.js). Un petit nuage en pixels flotte en bas à
+   droite, éclairé par la lune ; la discussion avec Brume s'ouvre dans une grande bulle en forme de
+   nuage (des bosses sur le dessus, la même teinte que le corps, un seul contour lumineux). */
+
+.assistant-brume { --nuage: #1A2650; --nuage-clair: #22305F; position: fixed; right: 22px; bottom: 22px; z-index: 60; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
+.assistant-brume > * { pointer-events: auto; }
+
+/* ───── le petit nuage ───── */
+.brume-bulle { position: relative; width: 76px; height: 56px; padding: 0; border: 0; background: none; cursor: var(--curseur-lien); animation: brume-flotte 5s ease-in-out infinite, brume-arrive .8s var(--courbe) both; filter: drop-shadow(0 0 14px rgba(157, 187, 255, .45)) drop-shadow(0 10px 14px rgba(0, 0, 0, .45)); transition: transform .25s var(--courbe), filter .25s; }
+.brume-bulle:hover { transform: scale(1.08) rotate(-3deg); filter: drop-shadow(0 0 22px rgba(157, 187, 255, .7)) drop-shadow(0 12px 16px rgba(0, 0, 0, .45)); }
+.brume-bulle:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; border-radius: 12px; }
+.brume-pixels { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.brume-bulle .brume-pixels { width: 76px; }
+.brume-oeil { animation: brume-cligne 4.6s infinite; transform-box: fill-box; transform-origin: center; }
+.brume-scintille { position: absolute; width: 6px; height: 6px; background: var(--or); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: brume-scintille 2.8s ease-in-out infinite; }
+.brume-scintille.s1 { top: -4px; left: 8px; }
+.brume-scintille.s2 { top: 6px; right: -6px; width: 5px; height: 5px; background: #fff; animation-delay: 1.3s; }
+.brume-pastille { position: absolute; top: -6px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; display: grid; place-items: center; font: 700 11px var(--pixel); color: #fff; background: var(--danger); box-shadow: 0 0 0 2px var(--nuit); }
+.assistant-brume.actif .brume-bulle { animation: none; transform: scale(.92); }
+
+.brume-astuce { margin: 0; max-width: 220px; padding: 9px 13px; border-radius: 14px 14px 4px 14px; font-size: 13.5px; color: var(--texte); background: var(--verre-fort); border: 1px solid var(--bord-fort); box-shadow: 0 10px 26px rgba(0, 0, 0, .4); cursor: var(--curseur-lien); animation: brume-monte .5s var(--courbe) both; }
+
+/* ───── la grande bulle-nuage ───── */
+.brume-nuage { position: relative; width: min(380px, calc(100vw - 28px)); margin-top: 34px; filter: drop-shadow(0 0 1px rgba(157, 187, 255, .9)) drop-shadow(0 0 18px rgba(127, 166, 255, .22)) drop-shadow(0 24px 30px rgba(0, 0, 0, .55)); opacity: 0; transform: translateY(14px) scale(.96); transform-origin: bottom right; transition: opacity .25s, transform .3s var(--courbe); }
+.brume-nuage.ouvert { opacity: 1; transform: none; }
+.brume-bosses span { position: absolute; border-radius: 50%; background: var(--nuage-clair); }
+.brume-bosses .b1 { width: 92px; height: 92px; left: 22px; top: -34px; }
+.brume-bosses .b2 { width: 132px; height: 132px; left: 86px; top: -56px; }
+.brume-bosses .b3 { width: 104px; height: 104px; left: 196px; top: -40px; }
+.brume-bosses .b4 { width: 70px; height: 70px; right: 18px; top: -18px; }
+.brume-corps { position: relative; display: flex; flex-direction: column; height: min(540px, calc(100vh - 170px)); border-radius: 34px 34px 22px 34px; background: linear-gradient(180deg, var(--nuage-clair) 0, var(--nuage) 120px, #121B3A 100%); overflow: hidden; }
+
+.brume-tete { display: flex; align-items: center; gap: 10px; padding: 14px 14px 10px 16px; }
+.brume-avatar { flex: 0 0 auto; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #2D4180, #16224A); box-shadow: inset 0 0 0 1px var(--bord-fort); }
+.brume-avatar .brume-pixels { width: 30px; }
+.brume-noms { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.brume-noms b { font: 700 15px var(--pixel); letter-spacing: .5px; }
+.brume-noms span { font-size: 12px; color: var(--doux); }
+.brume-demandes, .brume-fermer { border: 1px solid var(--bord); color: var(--texte); background: rgba(255, 255, 255, .06); cursor: var(--curseur-lien); font: inherit; }
+.brume-demandes { padding: 6px 10px; border-radius: 10px; font-size: 12.5px; white-space: nowrap; }
+.brume-demandes.nouveau { border-color: var(--or); box-shadow: 0 0 0 1px rgba(242, 193, 78, .35); }
+.brume-fermer { width: 32px; height: 32px; border-radius: 50%; font-size: 20px; line-height: 1; }
+.brume-demandes:hover, .brume-fermer:hover { background: rgba(255, 255, 255, .12); border-color: var(--bord-fort); }
+
+.brume-fil { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 6px 14px 14px; scrollbar-width: thin; scrollbar-color: rgba(127, 166, 255, .3) transparent; }
+.brume-msg { max-width: 88%; padding: 10px 13px; border-radius: 16px; font-size: 14px; line-height: 1.45; animation: brume-monte .3s var(--courbe) both; }
+.brume-msg.large { max-width: 100%; width: 100%; }
+.brume-msg p { margin: 0; }
+.brume-msg p + p, .brume-msg p + .brume-puces, .brume-msg .brume-puces + p { margin-top: 8px; }
+.brume-msg.de-brume { align-self: flex-start; background: rgba(7, 11, 22, .42); border: 1px solid var(--bord); border-top-left-radius: 5px; }
+.brume-msg.joueur { align-self: flex-end; background: linear-gradient(135deg, var(--accent-fort), #3A63C2); color: #fff; border-bottom-right-radius: 5px; }
+.brume-titre { display: block; margin-bottom: 4px; font: 700 12px var(--pixel); letter-spacing: .5px; color: var(--jeton); }
+.brume-msg.attente { display: flex; gap: 5px; padding: 13px 15px; }
+.brume-msg.attente span { width: 7px; height: 7px; border-radius: 2px; background: var(--jeton); animation: brume-point 1s ease-in-out infinite; }
+.brume-msg.attente span:nth-child(2) { animation-delay: .15s; }
+.brume-msg.attente span:nth-child(3) { animation-delay: .3s; }
+
+.brume-puces { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.brume-puce { padding: 6px 11px; border-radius: 999px; font: inherit; font-size: 13px; color: var(--texte); background: rgba(127, 166, 255, .12); border: 1px solid rgba(127, 166, 255, .3); cursor: var(--curseur-lien); text-decoration: none; transition: background .2s, border-color .2s, transform .2s; }
+.brume-puce:hover { background: rgba(127, 166, 255, .24); border-color: var(--accent); transform: translateY(-1px); text-decoration: none; }
+.brume-puce.forte { color: #1B1405; background: var(--or); border-color: var(--or); font-weight: 600; }
+.brume-puce.forte:hover { background: #F6CE6E; }
+.brume-puce:disabled { opacity: .55; cursor: default; transform: none; }
+.brume-aussi { margin-top: 10px !important; font-size: 12.5px; color: var(--doux); }
+
+.brume-avis { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; padding-top: 9px; border-top: 1px dashed var(--bord); font-size: 12.5px; color: var(--doux); }
+.brume-avis button { padding: 4px 9px; border-radius: 8px; font: inherit; font-size: 12.5px; color: var(--texte); background: rgba(255, 255, 255, .06); border: 1px solid var(--bord); cursor: var(--curseur-lien); }
+.brume-avis button:hover { border-color: var(--bord-fort); background: rgba(255, 255, 255, .12); }
+.brume-merci { color: var(--or); }
+
+.brume-saisie { display: flex; gap: 8px; padding: 10px 12px 14px; border-top: 1px solid var(--bord); background: rgba(7, 11, 22, .3); }
+.brume-saisie input { flex: 1; min-width: 0; padding: 10px 13px; border-radius: 12px; font: inherit; font-size: 14px; color: var(--texte); background: rgba(7, 11, 22, .55); border: 1px solid var(--bord); outline: none; }
+.brume-saisie input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(127, 166, 255, .18); }
+.brume-saisie button { width: 42px; border-radius: 12px; border: 0; font-size: 17px; color: #fff; background: var(--accent-fort); cursor: var(--curseur-lien); }
+.brume-saisie button:hover { background: var(--accent); }
+
+.brume-form { display: flex; flex-direction: column; gap: 8px; }
+.brume-form select, .brume-form textarea, .brume-form input { width: 100%; padding: 9px 11px; border-radius: 10px; font: inherit; font-size: 13.5px; color: var(--texte); background: rgba(7, 11, 22, .55); border: 1px solid var(--bord); outline: none; resize: vertical; }
+.brume-form select option { background: var(--nuit-2); }
+.brume-form :is(select, textarea, input):focus { border-color: var(--accent); }
+.brume-form .brume-puce { align-self: flex-start; }
+.brume-form.petit { margin-top: 8px; }
+.brume-note { margin: 0; font-size: 12px; color: var(--doux); }
+.brume-erreur { margin: 0; font-size: 12.5px; color: var(--danger); }
+.brume-erreur:empty { display: none; }
+
+.brume-liste { display: flex; flex-direction: column; gap: 8px; }
+.brume-demande { border-radius: 14px; background: rgba(7, 11, 22, .42); border: 1px solid var(--bord); padding: 10px 12px; font-size: 13.5px; }
+.brume-demande summary { display: flex; align-items: center; gap: 8px; cursor: var(--curseur-lien); list-style: none; }
+.brume-demande summary::-webkit-details-marker { display: none; }
+.brume-demande summary b { flex: 1; min-width: 0; }
+.brume-demande summary small { color: var(--doux); font-size: 11.5px; }
+.brume-statut { padding: 2px 8px; border-radius: 999px; font-size: 11px; background: rgba(255, 255, 255, .08); color: var(--doux); }
+.statut-repondue .brume-statut { background: rgba(29, 224, 98, .15); color: var(--vert); }
+.statut-ouverte .brume-statut { background: rgba(242, 193, 78, .14); color: var(--or); }
+.brume-fil-msg { margin-top: 9px; padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, .04); }
+.brume-fil-msg.equipe { background: rgba(127, 166, 255, .12); border-left: 3px solid var(--accent); }
+.brume-fil-msg small { display: block; margin-bottom: 3px; font-size: 11px; color: var(--doux); }
+.brume-fil-msg p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+@keyframes brume-flotte { 0%, 100% { translate: 0 0; } 50% { translate: 0 -7px; } }
+@keyframes brume-arrive { from { opacity: 0; transform: translateY(30px) scale(.6); } }
+@keyframes brume-cligne { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes brume-scintille { 0%, 100% { opacity: .2; transform: scale(.6); } 50% { opacity: 1; transform: scale(1.15); } }
+@keyframes brume-monte { from { opacity: 0; transform: translateY(8px); } }
+@keyframes brume-point { 0%, 100% { opacity: .3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-4px); } }
+
+@media (max-width: 560px) {
+  .assistant-brume { right: 12px; bottom: 12px; }
+  .brume-corps { height: min(520px, calc(100vh - 150px)); }
+  .brume-bosses .b3 { left: auto; right: 70px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brume-bulle, .brume-oeil, .brume-scintille, .brume-msg, .brume-astuce, .brume-msg.attente span { animation: none !important; }
+}
+.calme .brume-bulle, .calme .brume-oeil, .calme .brume-scintille { animation: none !important; }

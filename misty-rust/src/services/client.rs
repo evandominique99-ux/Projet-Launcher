@@ -1,6 +1,6 @@
-//! Misty Client : le mod Fabric de Misty (repo Misty-MC/Misty-Client), qui apporte en jeu le
-//! menu principal Mistly, le HUD, le zoom, la luminosité maximale, le nuage Mistly devant les
-//! joueurs Mistly (liste des joueurs et chat) et les cosmétiques Mistly.
+//! SparnaCraft Client : le mod Fabric de Misty (repo Misty-MC/Misty-Client), qui apporte en jeu le
+//! menu principal SparnaCraft, le HUD, le zoom, la luminosité maximale, le nuage SparnaCraft devant les
+//! joueurs SparnaCraft (liste des joueurs et chat) et les cosmétiques SparnaCraft.
 //!
 //! Le mod n'est pas dans l'exe : il est téléchargé depuis les releases GitHub de Misty-Client.
 //! Chaque release publie un jar par version de Minecraft et `misty-client.json`, la liste de ces
@@ -13,8 +13,8 @@
 //! Développement : `MISTY_CLIENT_DIR=<dossier du mod>` utilise les jars compilés de ce dossier
 //! (`versions/<minecraft>/build/libs/`) au lieu de GitHub (c'est ce que fait « Lancer Misty.cmd »).
 //!
-//! Deux façons de jouer avec : la section « Mistly Client » du choix de version (Fabric + le mod,
-//! sur une des versions où il existe), et le réglage « Mistly Client en jeu », qui le pose dans le
+//! Deux façons de jouer avec : la section « SparnaCraft Client » du choix de version (Fabric + le mod,
+//! sur une des versions où il existe), et le réglage « SparnaCraft Client en jeu », qui le pose dans le
 //! dossier `mods` des profils Fabric de ces versions. Il est retiré partout ailleurs. Le jeu reçoit
 //! le dossier de Misty (`-Dmisty.launcher.dir`) : le mod y lit `client.json`, où le launcher
 //! écrit le cosmétique équipé.
@@ -199,7 +199,7 @@ pub async fn actualiser() -> anyhow::Result<bool> {
     if change {
         fs::create_dir_all(dossier())?;
         fs::write(&chemin, &texte)?;
-        journal::info(&format!("Mistly Client {} : {}", nouveau.release, nouveau.jars.iter().map(|j| j.fichier.as_str()).collect::<Vec<_>>().join(", ")));
+        journal::info(&format!("SparnaCraft Client {} : {}", nouveau.release, nouveau.jars.iter().map(|j| j.fichier.as_str()).collect::<Vec<_>>().join(", ")));
         // les jars des anciennes releases ne servent plus
         for f in fs::read_dir(dossier()).into_iter().flatten().flatten() {
             let nom = f.file_name().to_string_lossy().to_string();
@@ -226,7 +226,7 @@ pub async fn actualiser_si_ancien() -> bool {
     match tokio::time::timeout(std::time::Duration::from_secs(10), actualiser()).await {
         Ok(Ok(change)) => change,
         Ok(Err(e)) => {
-            journal::info(&format!("Mistly Client : release non relue ({e:#})"));
+            journal::info(&format!("SparnaCraft Client : release non relue ({e:#})"));
             false
         }
         Err(_) => false,
@@ -245,7 +245,7 @@ fn chemin(jar: &Jar) -> PathBuf {
 
 /// Le jar de cette version, téléchargé s'il ne l'est pas encore. Renvoie son chemin.
 pub async fn telecharger(version_mc: &str) -> anyhow::Result<PathBuf> {
-    let jar = jar_pour(version_mc).ok_or_else(|| anyhow::anyhow!("Mistly Client n'existe pas pour Minecraft {version_mc}"))?;
+    let jar = jar_pour(version_mc).ok_or_else(|| anyhow::anyhow!("SparnaCraft Client n'existe pas pour Minecraft {version_mc}"))?;
     let chemin = chemin(&jar);
     if jar.local.is_some() {
         return Ok(chemin);
@@ -263,9 +263,9 @@ pub async fn telecharger(version_mc: &str) -> anyhow::Result<PathBuf> {
         if intact {
             return Ok(chemin);
         }
-        journal::info(&format!("Mistly Client : {} ne correspond plus à la release, nouveau téléchargement", jar.fichier));
+        journal::info(&format!("SparnaCraft Client : {} ne correspond plus à la release, nouveau téléchargement", jar.fichier));
     }
-    journal::info(&format!("Téléchargement de Mistly Client : {}", jar.fichier));
+    journal::info(&format!("Téléchargement de SparnaCraft Client : {}", jar.fichier));
     download::fichier(&jar.url, &chemin, jar.sha1.as_deref()).await?;
     Ok(chemin)
 }
@@ -276,11 +276,15 @@ fn jar_sur_disque(version_mc: &str) -> Option<Vec<u8>> {
 }
 
 /// Le mod existe-t-il (pour au moins une version) ?
+/// SparnaCraft Client (le mod de SparnaCraft : menu, badges, cosmétiques) n'est pas proposé dans ce
+/// launcher de serveur. Le code reste en place ; passer à `true` pour le réactiver.
+pub const PROPOSE: bool = false;
+
 pub fn disponible() -> bool {
-    !index().jars.is_empty()
+    PROPOSE && !index().jars.is_empty()
 }
 
-/// Les versions de Minecraft où Misty Client existe, de la plus ancienne à la plus récente.
+/// Les versions de Minecraft où SparnaCraft Client existe, de la plus ancienne à la plus récente.
 pub fn versions() -> Vec<String> {
     let mut v: Vec<String> = index().jars.into_iter().flat_map(|j| j.minecraft).collect();
     v.sort_by(|a, b| ordre_versions(a, b));
@@ -288,12 +292,12 @@ pub fn versions() -> Vec<String> {
     v
 }
 
-/// La version de Minecraft la plus récente où Misty Client existe ("" sans mod).
+/// La version de Minecraft la plus récente où SparnaCraft Client existe ("" sans mod).
 pub fn derniere() -> String {
     versions().pop().unwrap_or_default()
 }
 
-/// Misty Client existe-t-il pour cette version de Minecraft ?
+/// SparnaCraft Client existe-t-il pour cette version de Minecraft ?
 pub fn existe(version_mc: &str) -> bool {
     jar_pour(version_mc).is_some()
 }
@@ -303,15 +307,15 @@ pub fn versions_texte() -> String {
     versions().join(", ")
 }
 
-/// Case « Misty Client » cochée de base dans les profils Fabric (Options → Dépannage, activé de
+/// Case « SparnaCraft Client » cochée de base dans les profils Fabric (Options → Dépannage, activé de
 /// base). Vaut aussi pour le jeu rapide en Fabric.
 pub fn active() -> bool {
-    settings::get_bool(settings::MISTY_CLIENT, true)
+    PROPOSE && settings::get_bool(settings::MISTY_CLIENT, true)
 }
 
-/// Misty Client voulu dans ce profil : sa case, ou le réglage par défaut s'il n'y a pas touché.
+/// SparnaCraft Client voulu dans ce profil : sa case, ou le réglage par défaut s'il n'y a pas touché.
 pub fn voulu(instance: &Instance) -> bool {
-    instance.misty_client.unwrap_or_else(active)
+    PROPOSE && instance.misty_client.unwrap_or_else(active)
 }
 
 /// Le mod tourne-t-il sur ce profil ? (Fabric, sur une version de Minecraft où il existe)
@@ -319,8 +323,8 @@ pub fn compatible(version_mc: &str, mode: &str) -> bool {
     mode == loaders::FABRIC && existe(version_mc)
 }
 
-/// Version d'un jar de Misty Client, lue dans son fabric.mod.json ("1.0.0+mc26.2"). None : ce
-/// n'est pas Misty Client.
+/// Version d'un jar de SparnaCraft Client, lue dans son fabric.mod.json ("1.0.0+mc26.2"). None : ce
+/// n'est pas SparnaCraft Client.
 fn version_du_jar(contenu: impl std::io::Read + std::io::Seek) -> Option<String> {
     let mut zip = zip::ZipArchive::new(contenu).ok()?;
     let mut fichier = zip.by_name("fabric.mod.json").ok()?;
@@ -344,7 +348,7 @@ pub fn jar_a_exporter(version_mc: &str) -> Option<(String, Vec<u8>)> {
     Some((format!("misty-client-{version}.jar"), jar))
 }
 
-/// Les jars de Misty Client d'un dossier `mods`, avec leur version : quel que soit leur nom (un
+/// Les jars de SparnaCraft Client d'un dossier `mods`, avec leur version : quel que soit leur nom (un
 /// modpack exporté les nomme avec leur version, d'anciens launchers « misty-client.jar »).
 pub fn jars_presents(mods: &Path) -> Vec<(std::path::PathBuf, String)> {
     let Ok(lecture) = fs::read_dir(mods) else { return Vec::new() };
@@ -395,7 +399,7 @@ pub fn preparer(dossier_jeu: &Path, version_mc: &str, mode: &str, voulu: bool, n
     let chemin = garde.clone().unwrap_or_else(|| mods.join(FICHIER));
     for (autre, v) in &presents {
         if *autre != chemin {
-            journal::info(&format!("Ancien Misty Client retiré : {} ({v})", autre.display()));
+            journal::info(&format!("Ancien SparnaCraft Client retiré : {} ({v})", autre.display()));
             let _ = fs::remove_file(autre);
         }
     }
@@ -404,11 +408,11 @@ pub fn preparer(dossier_jeu: &Path, version_mc: &str, mode: &str, voulu: bool, n
     }
     let ecrit = fs::create_dir_all(&mods).and_then(|_| fs::write(&chemin, notre));
     if let Err(e) = ecrit {
-        journal::info(&format!("Misty Client non installé dans {} : {e}", chemin.display()));
+        journal::info(&format!("SparnaCraft Client non installé dans {} : {e}", chemin.display()));
     }
 }
 
-/// La garde-robe du jeu (Misty Client) écrit son choix dans `client.json` avec `"from": "game"` :
+/// La garde-robe du jeu (SparnaCraft Client) écrit son choix dans `client.json` avec `"from": "game"` :
 /// le launcher le reprend au lieu d'écrire le sien par-dessus.
 pub fn reprendre_du_jeu() {
     let Ok(texte) = fs::read_to_string(paths::data_dir().join("client.json")) else { return };
@@ -516,7 +520,7 @@ pub fn ecrire_lien() {
 mod tests {
     use super::*;
 
-    /// Un faux jar de Misty Client (juste son fabric.mod.json).
+    /// Un faux jar de SparnaCraft Client (juste son fabric.mod.json).
     fn faux_jar(version: &str) -> Vec<u8> {
         use std::io::Write;
         let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));

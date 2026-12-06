@@ -154,3 +154,66 @@ pub fn version_windows() -> String {
 pub fn version_windows() -> String {
     std::env::consts::OS.to_string()
 }
+
+/// Noms des cartes graphiques installées (registre, classe « Display »), comme
+/// « Intel(R) UHD Graphics 620 » ou « NVIDIA GeForce RTX 3060 ».
+#[cfg(windows)]
+pub fn cartes_graphiques() -> Vec<String> {
+    use winreg::enums::HKEY_LOCAL_MACHINE;
+    let Ok(classe) = winreg::RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}") else {
+        return Vec::new();
+    };
+    classe
+        .enum_keys()
+        .flatten()
+        .filter(|n| n.chars().all(|c| c.is_ascii_digit()))
+        .filter_map(|n| classe.open_subkey(&n).ok()?.get_value::<String, _>("DriverDesc").ok())
+        // pilotes d'écran virtuels (bureau à distance, Parsec…) : pas de vraies cartes
+        .filter(|d| !d.to_lowercase().contains("basic") && !d.to_lowercase().contains("virtual") && !d.to_lowercase().contains("remote"))
+        .collect()
+}
+
+#[cfg(not(windows))]
+pub fn cartes_graphiques() -> Vec<String> {
+    Vec::new()
+}
+
+/// Une carte graphique « de jeu » (NVIDIA GeForce/RTX/Quadro, AMD Radeon RX/Pro, Intel Arc) ;
+/// les puces intégrées (Intel UHD/HD/Iris, AMD « Radeon Graphics » des processeurs) n'en sont pas.
+pub fn carte_dediee(nom: &str) -> bool {
+    let n = nom.to_lowercase();
+    n.contains("nvidia") || n.contains("radeon rx") || n.contains("radeon pro") || n.contains("radeon r9") || n.contains("radeon r7") || n.contains("intel(r) arc") || n.contains("intel arc")
+}
+
+/// Un PC de bureautique ou peu puissant : 8 Go de RAM ou moins, 4 cœurs logiques ou moins, ou
+/// pas de carte graphique dédiée. Le launcher propose alors le mode performances.
+pub fn pc_modeste() -> bool {
+    pc_modeste_selon(ram_totale_mo(), std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4), &cartes_graphiques())
+}
+
+fn pc_modeste_selon(ram_mo: u32, coeurs: usize, cartes: &[String]) -> bool {
+    // « 8 Go » affiche un peu moins (mémoire réservée à la puce graphique) : marge jusqu'à 8,5 Go
+    let peu_de_ram = ram_mo <= 8704;
+    let peu_de_coeurs = coeurs <= 4;
+    // sans liste (registre illisible), on ne juge pas la carte graphique
+    let integree = !cartes.is_empty() && !cartes.iter().any(|c| carte_dediee(c));
+    peu_de_ram || peu_de_coeurs || integree
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reconnait_un_pc_modeste() {
+        let intel = vec!["Intel(R) UHD Graphics 620".to_string()];
+        let rtx = vec!["Intel(R) UHD Graphics 770".to_string(), "NVIDIA GeForce RTX 3060".to_string()];
+        assert!(pc_modeste_selon(8 * 1024 - 200, 8, &rtx), "8 Go de RAM");
+        assert!(pc_modeste_selon(16 * 1024, 4, &rtx), "4 cœurs");
+        assert!(pc_modeste_selon(16 * 1024, 8, &intel), "puce Intel intégrée");
+        assert!(pc_modeste_selon(16 * 1024, 12, &["AMD Radeon(TM) Graphics".to_string()]), "puce AMD intégrée");
+        assert!(!pc_modeste_selon(16 * 1024, 12, &rtx));
+        assert!(!pc_modeste_selon(32 * 1024, 16, &["AMD Radeon RX 7800 XT".to_string()]));
+        assert!(!pc_modeste_selon(16 * 1024, 8, &[]), "registre illisible : pas de jugement sur la carte");
+    }
+}

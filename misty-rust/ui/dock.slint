@@ -4,7 +4,7 @@
 
 import { Theme, Tr, Assets, Bulle } from "theme.slint";
 import { HomeState, AppState, SettingsState } from "state.slint";
-import { Icon, PixelLabel, Thumb, PlayButton, GlassCombo } from "widgets.slint";
+import { Icon, PixelLabel, Thumb, PlayButton, GlassCombo, IconButton } from "widgets.slint";
 
 
 /// Tuile : la brique de la mise en page (même rayon, même verre, même bord partout).
@@ -103,7 +103,7 @@ component TuileChoix inherits Rectangle {
             spacing: 2px;
             Text {
                 text: HomeState.horizon-selected ? "Horizon " + HomeState.horizon-build
-                    : HomeState.misty-selected && HomeState.quick ? "Mistly Client " + HomeState.misty-mc
+                    : HomeState.misty-selected && HomeState.quick ? "SparnaCraft Client " + HomeState.misty-mc
                     : HomeState.quick ? "Minecraft " + HomeState.card-version
                     : (HomeState.profile-index >= 0 && HomeState.profile-index < HomeState.profiles.length ? HomeState.profiles[HomeState.profile-index] : HomeState.card-version);
                 font-size: 15px;
@@ -224,34 +224,38 @@ component TuileCompte inherits Rectangle {
                     height: parent.height;
                     source: Assets.logo;
                     image-fit: contain;
-                    colorize: HomeState.premium ? (Theme.dark ? white : #2F6FD6) : (Theme.dark ? #6F7C99 : #8394AB);
+                    colorize: HomeState.premium || HomeState.serveur-actif ? (Theme.dark ? white : #2F6FD6) : (Theme.dark ? #6F7C99 : #8394AB);
                 }
             }
         }
+        // le joueur : son pseudo et son mode (on change depuis l'écran d'entrée, bouton à droite)
         VerticalLayout {
             horizontal-stretch: 1;
             alignment: center;
-            Rectangle {
-                height: 40px;
-                if HomeState.all-accounts.length > 1: GlassCombo {
-                    model: HomeState.all-accounts;
-                    current-index <=> HomeState.all-index;
-                    enabled: !HomeState.ms-busy;
-                    selected(i) => { HomeState.all-selected(i); }
-                }
-                if HomeState.all-accounts.length <= 1 && !HomeState.premium: GlassCombo {
-                    model: HomeState.accounts;
-                    current-index <=> HomeState.account-index;
-                    selected(i) => { HomeState.account-selected(i); }
-                }
-                if HomeState.all-accounts.length <= 1 && HomeState.premium: Text {
-                    text: HomeState.premium-name;
-                    font-size: 15px;
-                    font-weight: 700;
-                    color: Theme.navy;
-                    vertical-alignment: center;
-                    overflow: elide;
-                }
+            spacing: 2px;
+            Text {
+                text: HomeState.player-name;
+                font-size: 15px;
+                font-weight: 700;
+                color: Theme.navy;
+                overflow: elide;
+            }
+            Text {
+                text: HomeState.serveur-actif ? Tr.t("Dock_Mode_Serveur") : Tr.t("Dock_Mode_Solo");
+                font-size: 12px;
+                color: HomeState.serveur-actif ? Theme.accent : Theme.text-muted;
+                overflow: elide;
+            }
+        }
+        // changer de mode : l'écran d'entrée (Serveur ou Solo)
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                width: 34px;
+                height: 34px;
+                icon: "\u{E8AB}";
+                tooltip: Tr.t("Home_Mode_Changer");
+                clicked => { AppState.open-account-choice(); }
             }
         }
     }

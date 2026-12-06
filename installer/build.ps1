@@ -4,10 +4,10 @@
 
 .DESCRIPTION
     Produit dans publish\ :
-      - Misty-<version>\            l'application (un seul fichier : Misty.exe)
+      - Misty-<version>\            l'application (un seul fichier : SparnaCraft.exe)
       - Misty-<version>.zip         version portable, à joindre aussi à la release GitHub
                                     (c'est ce zip que télécharge la mise à jour automatique)
-      - Misty-Setup-<version>.exe   l'installateur (nécessite Inno Setup 6.3+)
+      - SparnaCraft-Setup-<version>.exe   l'installateur (nécessite Inno Setup 6.3+)
 
     La version est lue dans misty-rust\src\services\app_info.rs (const VERSION).
 
@@ -35,7 +35,7 @@ $publish = Join-Path $racine "publish"
 $dossier = Join-Path $publish "Misty-$version"
 $zip = Join-Path $publish "Misty-$version.zip"
 
-# Mistly Client (le mod en jeu) n'est plus dans l'exe : le launcher le télécharge depuis les
+# SparnaCraft Client (le mod en jeu) n'est plus dans l'exe : le launcher le télécharge depuis les
 # releases GitHub de Misty-Client. Publier une release du mod là-bas avant celle du launcher.
 
 # ── Compilation (release : optimisée, sans console) ──
@@ -62,12 +62,12 @@ function Signer([string]$Fichier) {
     if ($v.SignerCertificate.Thumbprint -ne $certificat.Thumbprint) { throw "Signature de $Fichier impossible : $($v.StatusMessage)" }
     Write-Host "Signé : $Fichier (horodaté : $([bool]$v.TimeStamperCertificate))" -ForegroundColor Green
 }
-Signer (Join-Path $projet "target\release\Misty.exe")
+Signer (Join-Path $projet "target\release\SparnaCraft.exe")
 
 # ── Dossier de l'application : tout est intégré à l'exe (polices, traductions, images) ──
 if (Test-Path $dossier) { Remove-Item $dossier -Recurse -Force }
 New-Item -ItemType Directory -Force $dossier | Out-Null
-Copy-Item (Join-Path $projet "target\release\Misty.exe") $dossier
+Copy-Item (Join-Path $projet "target\release\SparnaCraft.exe") $dossier
 Copy-Item (Join-Path $racine "LICENSE.txt") $dossier
 
 # ── Zip (le dossier Misty-<version> doit être à la racine du zip, voir services\update.rs) ──
@@ -95,5 +95,5 @@ if (-not $Iscc) {
 & $Iscc "/DVersion=$version" "/DNumVersion=$($version -replace '-.*$', '')" "/DSource=$dossier" "/DSortie=$publish" (Join-Path $PSScriptRoot "Misty.iss")
 if ($LASTEXITCODE -ne 0) { throw "ISCC a échoué" }
 
-Signer (Join-Path $publish "Misty-Setup-$version.exe")
-Write-Host "Installateur : $(Join-Path $publish "Misty-Setup-$version.exe")" -ForegroundColor Green
+Signer (Join-Path $publish "SparnaCraft-Setup-$version.exe")
+Write-Host "Installateur : $(Join-Path $publish "SparnaCraft-Setup-$version.exe")" -ForegroundColor Green

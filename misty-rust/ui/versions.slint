@@ -1,6 +1,6 @@
 // Fenêtre de choix de la version : une affiche par mise à jour (1.21 Tricky Trials…) illustrée en
 // pixel art, et à droite le détail de celle choisie (bannière, versions, mod loader, un bouton qui
-// confirme). En haut, filtres par type, puis Misty Client et Horizon, et recherche.
+// confirme). En haut, filtres par type, puis SparnaCraft Client et Horizon, et recherche.
 
 import { Theme, Tr, Assets } from "theme.slint";
 import { HomeState, VersionItem, ProfileItem, VersionGroup, HorizonBuild } from "state.slint";
@@ -287,7 +287,7 @@ component CarteProfil inherits Rectangle {
     }
 }
 
-/// Une version de Misty Client, en puce.
+/// Une version de SparnaCraft Client, en puce.
 component PuceMisty inherits Rectangle {
     in property <string> version;
     in property <bool> checked;
@@ -309,7 +309,7 @@ component PuceMisty inherits Rectangle {
             vertical-alignment: center;
         }
         Text {
-            text: "PROJET " + root.version;
+            text: "SPARNACRAFT " + root.version;
             font-family: Theme.ui-font;
             font-size: 12px;
             color: root.checked ? white : Theme.navy;
@@ -322,7 +322,7 @@ component PuceMisty inherits Rectangle {
     }
 }
 
-/// Panneau Mistly Client, comme les versions : ses versions à gauche ; à droite, la bannière et
+/// Panneau SparnaCraft Client, comme les versions : ses versions à gauche ; à droite, la bannière et
 /// « Choisir » (un clic sur une puce la sélectionne seulement).
 component PanneauMisty inherits HorizontalLayout {
     spacing: 16px;
@@ -396,7 +396,7 @@ component PanneauMisty inherits HorizontalLayout {
                     HorizontalLayout {
                         alignment: start;
                         OutlinedText {
-                            text: "MISTLY";
+                            text: "SPARNACRAFT";
                             font-size: 30px;
                             thickness: 3px;
                             depth: 3px;
@@ -423,7 +423,7 @@ component PanneauMisty inherits HorizontalLayout {
                 kind: 1;
                 icon: "\u{E73E}";
                 enabled: HomeState.misty-mc != "";
-                text: Tr.t("Ver_Choisir") + " Mistly " + HomeState.misty-mc;
+                text: Tr.t("Ver_Choisir") + " SparnaCraft " + HomeState.misty-mc;
                 clicked => {
                     HomeState.misty-select(HomeState.misty-mc);
                     HomeState.picker-open = false;
@@ -603,7 +603,8 @@ component PanneauHorizon inherits HorizontalLayout {
             Rectangle { vertical-stretch: 1; }
             HorizontalLayout {
                 spacing: 8px;
-                if HomeState.horizon-build != "" && HomeState.horizon-build-installed: IconButton {
+                // en ligne, le build du serveur est le seul : on ne le supprime pas
+                if HomeState.horizon-build != "" && HomeState.horizon-build-installed && !HomeState.serveur-actif: IconButton {
                     width: 38px;
                     height: 38px;
                     icon: "\u{E74D}";
@@ -708,7 +709,7 @@ export component VersionPicker inherits Rectangle {
                 }
             }
 
-            // ── Filtres : types de versions, puis Misty Client et Horizon ──
+            // ── Filtres : types de versions, puis SparnaCraft Client et Horizon ──
             if HomeState.picker-tab == 0: HorizontalLayout {
                 spacing: 6px;
                 for t[i] in [Tr.t("Ver_Releases"), "Snapshots", Tr.t("Ver_Betas"), "Alphas"]: Puce {
@@ -744,7 +745,7 @@ export component VersionPicker inherits Rectangle {
                     }
                 }
                 if HomeState.misty-available: Puce {
-                    text: "Mistly Client";
+                    text: "SparnaCraft Client";
                     point: #9CC0FF;
                     checked: HomeState.picker-misty;
                     clicked => {
@@ -778,7 +779,7 @@ export component VersionPicker inherits Rectangle {
                 }
             }
 
-            // Misty Client et Horizon : leur panneau sur toute la largeur
+            // SparnaCraft Client et Horizon : leur panneau sur toute la largeur
             if HomeState.picker-tab == 0 && HomeState.picker-misty: PanneauMisty {
                 vertical-stretch: 1;
             }

@@ -30,7 +30,7 @@ component Etiquette inherits Rectangle {
     }
 }
 
-/// Intertitre des notes (« Launcher », « Misty Client (in game) »).
+/// Intertitre des notes (« Launcher », « SparnaCraft Client (in game) »).
 component Intertitre inherits HorizontalLayout {
     in property <string> text;
     spacing: 10px;
@@ -94,7 +94,7 @@ component LigneNote inherits Rectangle {
 }
 
 /// Une ligne est-elle gardée par le filtre ? (genre : -1 intertitre, 0 simple, 1 nouveau, 2 corrigé ;
-/// partie : 0 launcher, 1 Misty Client)
+/// partie : 0 launcher, 1 SparnaCraft Client)
 global Filtre {
     pure public function garde(filtre: int, genre: int, partie: int) -> bool {
         if (filtre == 0) { return true; }

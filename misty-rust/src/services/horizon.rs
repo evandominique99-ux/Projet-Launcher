@@ -23,7 +23,23 @@ const ARCHIVE: &str = "horizon-windows-x64.zip";
 const CLIENT: &str = "horizon-client.exe";
 const PREPARE: &str = "horizon-prepare.exe";
 
-/// Un build publié sur GitHub.
+/// Miroir temporaire tenu par un contributeur d'Horizon (annoncé sur leur Discord), le temps que
+/// GitHub lève le signalement de l'organisation horizon-rust (tous ses dépôts répondent 404 depuis
+/// fin novembre 2026). Il ne sert que si GitHub ne donne aucun build. L'archive contient le build
+/// officiel signé, `horizon-windows-x64.zip`, intact : les deux empreintes sont celles publiées par
+/// Horizon (SHA256SUMS du miroir et game-SHA256SUMS de l'archive), un fichier modifié est refusé.
+mod miroir {
+    pub const URL: &str = "https://horizon-mirror.nikitagrimm.de/Horizon-Offline-Windows-x64.zip";
+    pub const TAG: &str = "nightly-2026-11-22-f1bb66f";
+    pub const DATE: &str = "2026-11-22";
+    pub const TAILLE: u64 = 107_016_368;
+    pub const SHA256: &str = "df57f1c37229b4bef98149e9830a3b931909e504befdf66789fd486197fc1c8e";
+    /// le build, à l'intérieur de l'archive
+    pub const BUILD: &str = "Horizon-Offline-Windows-x64/assets/horizon-windows-x64.zip";
+    pub const BUILD_SHA256: &str = "479c3b70c2a7f2b83b86489d6686d6ce5a9dad7334ac3349eb383c6d637adfe5";
+}
+
+/// Un build publié sur GitHub (ou sur le miroir, voir `miroir`).
 #[derive(Clone, Debug)]
 pub struct Build {
     pub tag: String,
@@ -32,6 +48,37 @@ pub struct Build {
     pub date: String,
     pub url: String,
     pub taille: u64,
+    pub miroir: bool,
+}
+
+fn build_miroir() -> Build {
+    Build { tag: miroir::TAG.into(), nightly: true, date: miroir::DATE.into(), url: miroir::URL.into(), taille: miroir::TAILLE, miroir: true }
+}
+
+fn sha256(chemin: &Path) -> anyhow::Result<String> {
+    use sha2::{Digest, Sha256};
+    let mut h = Sha256::new();
+    std::io::copy(&mut std::fs::File::open(chemin)?, &mut h)?;
+    Ok(hex::encode(h.finalize()))
+}
+
+/// Sort le build de l'archive du miroir, après avoir vérifié les deux empreintes.
+fn extraire_du_miroir(archive: &Path) -> anyhow::Result<()> {
+    anyhow::ensure!(sha256(archive)? == miroir::SHA256, "l'archive du miroir d'Horizon ne correspond pas à l'empreinte attendue");
+    let interne = archive.with_extension("build.zip");
+    {
+        let mut zip = zip::ZipArchive::new(std::fs::File::open(archive)?)?;
+        let mut entree = zip.by_name(miroir::BUILD)?;
+        std::io::copy(&mut entree, &mut std::fs::File::create(&interne)?)?;
+    }
+    let ok = sha256(&interne)? == miroir::BUILD_SHA256;
+    if ok {
+        std::fs::rename(&interne, archive)?;
+    } else {
+        let _ = std::fs::remove_file(&interne);
+    }
+    anyhow::ensure!(ok, "le build du miroir d'Horizon ne correspond pas à l'empreinte officielle");
+    Ok(())
 }
 
 pub fn dossier() -> PathBuf {
@@ -48,7 +95,15 @@ pub fn dossier_jeu() -> PathBuf {
 }
 
 /// Builds disponibles sur GitHub, du plus récent au plus ancien (sans le tag mobile « nightly »).
+/// GitHub injoignable ou vide : le build du miroir.
 pub async fn builds_disponibles() -> anyhow::Result<Vec<Build>> {
+    match builds_github().await {
+        Ok(b) if !b.is_empty() => Ok(b),
+        _ => Ok(vec![build_miroir()]),
+    }
+}
+
+async fn builds_github() -> anyhow::Result<Vec<Build>> {
     let releases: serde_json::Value = http::get_json(RELEASES).await?;
     let mut builds: Vec<Build> = releases
         .as_array()
@@ -68,6 +123,7 @@ pub async fn builds_disponibles() -> anyhow::Result<Vec<Build>> {
                 taille: archive["size"].as_u64().unwrap_or(0),
                 tag,
                 nightly,
+                miroir: false,
             })
         })
         .collect();
@@ -85,6 +141,12 @@ pub fn installes() -> Vec<String> {
         .collect();
     tags.sort_by(|a, b| b.cmp(a));
     tags
+}
+
+/// Le build modifié pour le serveur SparnaCraft (market, borne, marchand) : installé à part, dans
+/// `builds/market-<commit>`, et le seul proposé en ligne.
+pub fn est_build_serveur(tag: &str) -> bool {
+    tag.starts_with("market-")
 }
 
 pub fn dossier_build(tag: &str) -> Option<PathBuf> {
@@ -126,6 +188,12 @@ pub async fn installer_build(build: &Build, avancement: impl Fn(f32)) -> anyhow:
         avancement(recu as f32 / total as f32);
     }
     drop(fichier);
+    if build.miroir {
+        if let Err(e) = extraire_du_miroir(&archive) {
+            let _ = std::fs::remove_file(&archive);
+            return Err(e);
+        }
+    }
     let _ = std::fs::remove_dir_all(&cible);
     std::fs::create_dir_all(&cible)?;
     let resultat = (|| -> anyhow::Result<()> {
@@ -350,12 +418,164 @@ pub struct Session {
 /// Lance horizon-client et attend la fin de la partie. Avec une session Microsoft, le joueur est
 /// connecté (serveurs en ligne) ; sans, il joue hors ligne sous `pseudo`. Erreur : la dernière ligne
 /// de sa sortie d'erreur (qui nomme le rapport de plantage).
-pub fn jouer(partie: u64, build: &Path, ex: &Exigences, session: Option<&Session>, pseudo: &str) -> anyhow::Result<()> {
+/// Hors ligne : l'apparence du joueur, passée à Horizon par `HORIZON_OFFLINE_SKIN`,
+/// `HORIZON_OFFLINE_SKIN_MODEL` (« slim » ou « wide ») et `HORIZON_OFFLINE_CAPE` (builds récents).
+#[derive(Default)]
+pub struct Apparence {
+    pub skin: Option<(PathBuf, bool)>,
+    pub cape: Option<PathBuf>,
+}
+
+/// Horizon n'affiche pas les cosmétiques dans les mondes solo par défaut (`cosmeticsSolo:false`
+/// dans horizon-extras.txt) : on l'active une seule fois pour qu'un joueur voie ses chapeaux, masques
+/// et objets de dos SparnaCraft dès son premier monde. Le fichier témoin garde ensuite son choix
+/// s'il le désactive dans Extras → Cosmétiques → En solo.
+fn cosmetiques_en_solo(jeu: &Path) {
+    let temoin = jeu.join("sparnacraft-cosmetiques-solo");
+    if temoin.exists() {
+        return;
+    }
+    let fichier = jeu.join("horizon-extras.txt");
+    let texte = std::fs::read_to_string(&fichier).unwrap_or_default();
+    let nouveau = activer_solo(&texte);
+    if nouveau != texte && std::fs::write(&fichier, nouveau).is_err() {
+        return;
+    }
+    let _ = std::fs::write(temoin, "");
+}
+
+/// Horizon démarre en anglais (`lang:en_us` par défaut) : au premier lancement, le jeu passe en
+/// français. Le fichier témoin garde ensuite le choix du joueur s'il change de langue en jeu.
+fn francais_par_defaut(jeu: &Path) {
+    let temoin = jeu.join("sparnacraft-langue-fr");
+    if temoin.exists() {
+        return;
+    }
+    let fichier = jeu.join("options.txt");
+    let texte = std::fs::read_to_string(&fichier).unwrap_or_default();
+    let nouveau = langue_francaise(&texte);
+    if nouveau != texte && std::fs::write(&fichier, nouveau).is_err() {
+        return;
+    }
+    let _ = std::fs::write(temoin, "");
+}
+
+/// Le profil « Potato » des Réglages SparnaCraft (le plus léger), écrit pour un nouveau joueur :
+/// seulement si le jeu n'a pas encore d'`options.txt`, pour ne jamais changer les réglages de
+/// quelqu'un. Les valeurs sont celles de `PROFILS` dans le mod (src/menus.rs), au format du fichier
+/// (texte entre guillemets, `version` d'Horizon pour éviter les conversions des vieux fichiers).
+const PROFIL_POTATO: &str = "version:5023\nrenderDistance:4\nsimulationDistance:5\nparticles:2\nrenderClouds:\"false\"\nentityShadows:false\nbiomeBlendRadius:0\nmipmapLevels:0\nao:false\nimprovedTransparency:false\ncutoutLeaves:false\nweatherRadius:3\nentityDistanceScaling:0.5\nmenuBackgroundBlurriness:0\n";
+
+fn potato_par_defaut(jeu: &Path) {
+    let fichier = jeu.join("options.txt");
+    if !fichier.exists() {
+        let _ = std::fs::write(fichier, PROFIL_POTATO);
+    }
+}
+
+/// `options.txt` en français : la ligne `lang:` anglaise remplacée (ou ajoutée), une autre langue
+/// déjà choisie gardée.
+fn langue_francaise(texte: &str) -> String {
+    let mut vu = false;
+    let mut lignes: Vec<String> = texte
+        .lines()
+        .map(|l| match l.strip_prefix("lang:") {
+            Some(code) => {
+                vu = true;
+                if code.trim().is_empty() || code.trim() == "en_us" {
+                    "lang:fr_fr".to_string()
+                } else {
+                    l.to_string()
+                }
+            }
+            None => l.to_string(),
+        })
+        .collect();
+    if !vu {
+        lignes.push("lang:fr_fr".into());
+    }
+    lignes.join("\n") + "\n"
+}
+
+fn activer_solo(texte: &str) -> String {
+    let mut vu = false;
+    let mut lignes: Vec<String> = texte
+        .lines()
+        .map(|l| {
+            if l.starts_with("cosmeticsSolo:") {
+                vu = true;
+                "cosmeticsSolo:true".to_string()
+            } else {
+                l.to_string()
+            }
+        })
+        .collect();
+    if !vu {
+        lignes.push("cosmeticsSolo:true".into());
+    }
+    lignes.join("\n") + "\n"
+}
+
+#[cfg(test)]
+mod tests_solo {
+    #[test]
+    fn active_les_cosmetiques_en_solo() {
+        assert_eq!(super::activer_solo("a:1\ncosmeticsSolo:false\nb:2\n"), "a:1\ncosmeticsSolo:true\nb:2\n");
+        assert_eq!(super::activer_solo(""), "cosmeticsSolo:true\n");
+    }
+
+    #[test]
+    fn met_le_jeu_en_francais_sans_ecraser_un_autre_choix() {
+        assert_eq!(super::langue_francaise(""), "lang:fr_fr\n");
+        assert_eq!(super::langue_francaise("fov:0.5\nlang:en_us\n"), "fov:0.5\nlang:fr_fr\n");
+        assert_eq!(super::langue_francaise("lang:es_es\n"), "lang:es_es\n");
+    }
+
+    #[test]
+    fn ecrit_potato_seulement_pour_un_nouveau_joueur() {
+        let dossier = std::env::temp_dir().join(format!("misty-potato-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dossier);
+        std::fs::create_dir_all(&dossier).unwrap();
+        super::potato_par_defaut(&dossier);
+        let texte = std::fs::read_to_string(dossier.join("options.txt")).unwrap();
+        assert!(texte.contains("renderDistance:4\n") && texte.contains("renderClouds:\"false\"\n"));
+        std::fs::write(dossier.join("options.txt"), "renderDistance:16\n").unwrap();
+        super::potato_par_defaut(&dossier);
+        assert_eq!(std::fs::read_to_string(dossier.join("options.txt")).unwrap(), "renderDistance:16\n");
+        let _ = std::fs::remove_dir_all(&dossier);
+    }
+}
+
+/// `discovery` : l'adresse des services façon Mojang (`HORIZON_API_DISCOVERY`), celle du serveur
+/// d'authentification pour un compte serveur : Horizon y rejoint les serveurs et y lit les skins.
+pub fn jouer(
+    partie: u64,
+    build: &Path,
+    ex: &Exigences,
+    session: Option<&Session>,
+    pseudo: &str,
+    apparence: &Apparence,
+    discovery: Option<&str>,
+) -> anyhow::Result<()> {
     let jeu = dossier_jeu();
     std::fs::create_dir_all(&jeu)?;
+    potato_par_defaut(&jeu);
+    francais_par_defaut(&jeu);
     // sans console noire (CREATE_NO_WINDOW), comme horizon-prepare : la sortie va dans la console de Misty
     let mut c = commande(&build.join(CLIENT));
     c.arg("--resources").arg(ressources(build, ex)).current_dir(&jeu).env("HORIZON_HOME", &jeu).stderr(Stdio::piped());
+    if let Some(d) = discovery {
+        c.env("HORIZON_API_DISCOVERY", d);
+        // les cosmétiques SparnaCraft en 3D (chapeaux, masques, objets de dos), sans mod : Horizon
+        // les lit sur le serveur, qui répond comme son service de cosmétiques (serveur-auth/horizon.js)
+        c.env("HORIZON_COSMETICS_API", super::compte_serveur::adresse_cosmetiques());
+        cosmetiques_en_solo(&jeu);
+        // le mod SparnaCraft Market (commande /market) parle au site avec la session du joueur
+        c.env("SPARNACRAFT_API", super::compte_serveur::adresse_cosmetiques());
+        if let Some(s) = session {
+            c.env("SPARNACRAFT_JETON", &s.jeton).env("SPARNACRAFT_PSEUDO", &s.pseudo);
+        }
+    }
     if ex.api {
         c.arg("--game-dir").arg(&jeu).arg("--home").arg(&jeu);
     }
@@ -395,8 +615,19 @@ pub fn jouer(partie: u64, build: &Path, ex: &Exigences, session: Option<&Session
             }
         }
     }
+    // l'apparence du joueur, en solo comme en ligne : un serveur « crack » (Aternos…) n'envoie aucun
+    // skin, Horizon garde alors celui-ci pour le joueur lui-même
+    if let Some((fichier, fin)) = &apparence.skin {
+        c.env("HORIZON_OFFLINE_SKIN", fichier).env("HORIZON_OFFLINE_SKIN_MODEL", if *fin { "slim" } else { "wide" });
+    }
+    if let Some(cape) = &apparence.cape {
+        c.env("HORIZON_OFFLINE_CAPE", cape);
+    }
     c.stdout(Stdio::piped());
     super::system_info::avant_processus();
+    if super::perf::pour_partie().is_some_and(|o| o.processeur || o.graphismes) {
+        super::perf::gpu_puissant(std::path::Path::new(c.get_program()));
+    }
     let mut enfant = match c.spawn() {
         Ok(e) => e,
         Err(e) => {
@@ -405,6 +636,12 @@ pub fn jouer(partie: u64, build: &Path, ex: &Exigences, session: Option<&Session
             return Err(e.into());
         }
     };
+    // l'icône SparnaCraft sur la fenêtre du jeu
+    super::icone_jeu::suivre(enfant.id());
+    // mode perf, processeur à fond : le jeu passe en priorité haute
+    if super::perf::pour_partie().is_some_and(|o| o.processeur) {
+        super::perf::priorite_haute(&enfant);
+    }
     if let (Some(mut entree), Some(json)) = (enfant.stdin.take(), json) {
         entree.write_all(json.as_bytes())?;
     } // l'entrée est fermée ici, comme l'attend Horizon
@@ -424,5 +661,24 @@ pub fn jouer(partie: u64, build: &Path, ex: &Exigences, session: Option<&Session
         Ok(())
     } else {
         anyhow::bail!("{}", resume_erreur(&erreur, "horizon-client s'est arrêté"))
+    }
+}
+
+#[cfg(test)]
+mod tests_miroir {
+    /// Le miroir répond et son archive donne le build officiel (Internet, ~107 Mo).
+    #[tokio::test]
+    #[ignore]
+    async fn le_miroir_donne_le_build_officiel() {
+        let dossier = std::env::temp_dir().join("misty-test-miroir-horizon");
+        let _ = std::fs::remove_dir_all(&dossier);
+        std::fs::create_dir_all(&dossier).unwrap();
+        let archive = dossier.join("build.zip");
+        let octets = super::http::client().get(super::miroir::URL).send().await.unwrap().error_for_status().unwrap().bytes().await.unwrap();
+        std::fs::write(&archive, &octets).unwrap();
+        super::extraire_du_miroir(&archive).unwrap();
+        let mut zip = zip::ZipArchive::new(std::fs::File::open(&archive).unwrap()).unwrap();
+        assert!(zip.by_name("horizon-windows-x64/horizon-client.exe").is_ok());
+        let _ = std::fs::remove_dir_all(&dossier);
     }
 }

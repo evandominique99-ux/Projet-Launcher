@@ -1,4 +1,4 @@
-# Projet (nom temporaire)
+# SparnaCraft
 
 Ce programme est une œuvre dérivée de Mistly Launcher (Misty-MC), modifiée.
 Il n'est pas une version officielle de Misty et n'est pas approuvé par Misty-MC.

@@ -24,6 +24,7 @@ async fn verifier(id: &str) {
             jeton: "0".into(),
             xuid: String::new(),
             type_compte: "legacy".into(),
+            arguments_java: Vec::new(),
         },
         ram_mo: 2048,
         dossier_jeu: std::env::temp_dir().join("misty-test-jeu"),

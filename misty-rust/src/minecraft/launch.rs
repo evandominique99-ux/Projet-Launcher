@@ -15,8 +15,10 @@ pub struct Joueur {
     pub uuid: String,
     pub jeton: String,
     pub xuid: String,
-    /// "msa" (compte Microsoft) ou "legacy" (hors-ligne).
+    /// "msa" (compte Microsoft), "mojang" (compte serveur) ou "legacy" (hors-ligne).
     pub type_compte: String,
+    /// authlib-injector (compte serveur, et solo pour les skins) : ses arguments Java.
+    pub arguments_java: Vec<String>,
 }
 
 pub struct Options {
@@ -31,7 +33,11 @@ pub struct Options {
 pub fn lancer(dirs: &McDirs, v: &VersionInstallee, options: &Options) -> anyhow::Result<Child> {
     use std::process::Stdio;
     crate::services::system_info::avant_processus();
-    Ok(preparer(dirs, v, options)?.stdout(Stdio::piped()).stderr(Stdio::piped()).stdin(Stdio::null()).spawn()?)
+    let mut c = preparer(dirs, v, options)?;
+    if crate::services::perf::pour_partie().is_some_and(|o| o.processeur || o.graphismes) {
+        crate::services::perf::gpu_puissant(std::path::Path::new(c.get_program()));
+    }
+    Ok(c.stdout(Stdio::piped()).stderr(Stdio::piped()).stdin(Stdio::null()).spawn()?)
 }
 
 /// Prépare les natives et construit la commande, sans la lancer.
@@ -72,7 +78,7 @@ pub fn preparer(dirs: &McDirs, v: &VersionInstallee, options: &Options) -> anyho
         ("user_properties", "{}".into()),
         ("version_type", v.json.get("type").and_then(Value::as_str).unwrap_or("release").to_string()),
         ("natives_directory", natives.to_string_lossy().to_string()),
-        ("launcher_name", "Mistly".into()),
+        ("launcher_name", "SparnaCraft".into()),
         ("launcher_version", app_info::VERSION.into()),
         ("classpath", classpath.join(";")),
         ("classpath_separator", ";".into()),
@@ -107,6 +113,8 @@ pub fn preparer(dirs: &McDirs, v: &VersionInstallee, options: &Options) -> anyho
         // Lu par Misty Client (le mod) pour trouver client.json : voir services::client
         format!("-Dmisty.launcher.dir={}", paths::data_dir().to_string_lossy()),
     ];
+    // Compte serveur : authlib-injector envoie l'authentification vers le serveur du projet
+    args.extend(j.arguments_java.iter().cloned());
 
     let arguments = v.json.get("arguments");
     match arguments.and_then(|a| a.get("jvm")).and_then(Value::as_array) {

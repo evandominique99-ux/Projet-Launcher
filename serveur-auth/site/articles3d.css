@@ -1,0 +1,55 @@
+/* Les blocs en 3D des articles (site/articles3d.js). */
+.art3d { --rc: var(--accent); margin: 22px 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.art3d figcaption { font-size: 13px; color: var(--doux); text-align: center; font-style: italic; }
+.art3d-toile { display: block; filter: drop-shadow(0 14px 16px rgba(0, 0, 0, .55)); cursor: grab; }
+.art3d-toile.grand { width: min(360px, 80vw); height: 300px; }
+.art3d-toile.moyen { width: 100%; height: 130px; }
+.art3d-toile.petit { width: 96px; height: 96px; }
+.art3d-halo { position: absolute; inset: 15% 12% 12%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--rc) 40%, transparent), transparent); filter: blur(8px); opacity: .6; pointer-events: none; transition: opacity .35s, transform .35s; }
+
+/* un modèle seul, en grand, sur son socle de lumière */
+.art3d-scene { position: relative; width: 100%; display: grid; place-items: center; padding: 10px 0 20px; border-radius: 22px; background: radial-gradient(60% 70% at 50% 45%, rgba(127, 166, 255, .16), transparent 70%); }
+.art3d-scene::after { content: ""; position: absolute; bottom: 18px; width: 220px; height: 26px; border-radius: 50%; background: radial-gradient(closest-side, rgba(127, 166, 255, .4), transparent); animation: respire 4s ease-in-out infinite; }
+
+/* une rangée de modèles, chacun dans sa carte */
+.art3d-rangee { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 12px; }
+.art3d-objet { --rc: var(--accent); position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 8px 12px; border-radius: 16px; text-align: center; text-decoration: none; color: var(--texte); background: linear-gradient(170deg, color-mix(in srgb, var(--rc) 14%, rgba(8, 12, 26, .65)), rgba(8, 12, 26, .5)); border: 1px solid color-mix(in srgb, var(--rc) 32%, transparent); animation: monte .55s var(--courbe) both; animation-delay: calc(var(--i) * 80ms); transition: transform .35s var(--courbe), box-shadow .35s; }
+.art3d-objet:hover { transform: translateY(-5px); box-shadow: 0 16px 34px rgba(0, 0, 0, .4), 0 0 30px color-mix(in srgb, var(--rc) 30%, transparent); }
+.art3d-objet:hover .art3d-halo { opacity: 1; transform: scale(1.15); }
+.art3d-objet b { position: relative; font-size: 13px; line-height: 1.25; }
+.art3d-objet canvas:not(.art3d-toile) { position: relative; width: 108px; height: 122px; image-rendering: pixelated; filter: drop-shadow(0 10px 12px rgba(0, 0, 0, .5)); }
+.art3d-objet .puce-rarete { position: relative; }
+.art3d-objet.rarete-commun { --rc: #c9b08a; } .art3d-objet.rarete-rare { --rc: #5d9cff; } .art3d-objet.rarete-epique { --rc: #b57bff; } .art3d-objet.rarete-legendaire { --rc: #f2c14e; } .art3d-objet.rarete-mythique { --rc: #ff5c8a; }
+
+/* les médailles des succès */
+.art3d-medailles { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; }
+.art3d-medaille { display: flex; flex-direction: column; align-items: center; gap: 6px; animation: monte .55s var(--courbe) both; animation-delay: calc(var(--i) * 90ms); }
+.art3d-medaille .medaille-svg { width: 84px; height: 84px; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .5)) drop-shadow(0 0 14px color-mix(in srgb, var(--m) 45%, transparent)); transition: transform .6s var(--courbe); }
+.art3d-medaille:hover .medaille-svg { transform: rotateY(360deg) scale(1.08); }
+.art3d-medaille b { font-size: 13px; }
+.art3d-medaille.palier-bronze { --m: #cf8648; } .art3d-medaille.palier-argent { --m: #c3cedd; } .art3d-medaille.palier-or { --m: #f2c14e; } .art3d-medaille.palier-platine { --m: #8fe3ee; } .art3d-medaille.palier-legendaire { --m: #c48cff; }
+
+/* une recette : l'objet en 3D à côté de son établi */
+.art3d-recette { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 22px; }
+.art3d-recette .art3d-toile { width: 170px; height: 170px; }
+.art3d-recette .recette { margin: 0; }
+
+/* une capture, inclinée vers la souris */
+.art3d-image { --rx: 0deg; --ry: 0deg; width: 100%; perspective: 1000px; }
+.art3d-image img { width: 100%; display: block; border-radius: 14px; border: 1px solid var(--bord-fort); box-shadow: 0 24px 50px rgba(0, 0, 0, .5); transform: rotateX(var(--rx)) rotateY(var(--ry)); transition: transform .5s var(--courbe); }
+.art3d-action { display: flex; justify-content: center; margin: 4px 0 18px; }
+
+/* la couverture de la carte de l'article, et la bannière en haut de l'article */
+.art3d-couverture { display: flex; justify-content: center; gap: 6px; margin: -4px 0 8px; padding: 8px 0; border-radius: 16px; background: radial-gradient(70% 90% at 50% 50%, rgba(127, 166, 255, .16), transparent 70%); }
+.art3d-couverture .art3d-toile { animation: flotte 6s ease-in-out infinite; animation-delay: calc(var(--i) * -2s); }
+.art3d-couverture.entete { gap: 18px; margin: 10px 0 16px; padding: 16px 0 22px; background: radial-gradient(60% 90% at 50% 55%, rgba(127, 166, 255, .22), transparent 70%), linear-gradient(180deg, rgba(23, 38, 77, .5), transparent); }
+.art3d-couverture.entete .art3d-toile { width: 170px; height: 170px; }
+.art3d-couverture.entete .art3d-toile:nth-child(2) { width: 220px; height: 220px; }
+@media (max-width: 640px) { .art3d-couverture.entete .art3d-toile { width: 110px; height: 110px; } .art3d-couverture.entete .art3d-toile:nth-child(2) { width: 140px; height: 140px; } }
+.calme .art3d *, .calme .art3d-couverture * { animation: none !important; }
+
+/* une vignette de cosmétique dans une couverture : garde ses proportions (120 × 135) */
+.art3d-toile.art3d-vignette { image-rendering: pixelated; aspect-ratio: 120 / 135; height: auto !important; }
+.art3d-couverture .art3d-vignette.petit { width: 86px; }
+.art3d-couverture.entete .art3d-vignette { width: 150px !important; }
+.art3d-couverture.entete .art3d-vignette:nth-child(2) { width: 190px !important; }
