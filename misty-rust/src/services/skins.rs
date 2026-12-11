@@ -12,6 +12,51 @@ pub struct Cape {
     pub nom: String,
     pub url: String,
     pub active: bool,
+    /// Cape du serveur pas encore débloquée sur ce compte (donateurs, équipe) : montrée, pas portable
+    #[serde(default)]
+    pub verrouillee: bool,
+    /// Rareté d'un cosmétique du serveur : commun, rare, epique, legendaire, mythique ("" : Mojang)
+    #[serde(default)]
+    pub rarete: String,
+    /// Casque qui couvre tout le visage : aucun masque par-dessus (comme en jeu)
+    #[serde(default)]
+    pub visage: bool,
+    /// Objets de dos : adresse de la texture d'élytres des vraies ailes (vide pour un sac, une arme…)
+    #[serde(default)]
+    pub elytres: String,
+    /// Adresse du modèle 3D (chapeaux, masques, objets de dos du serveur), vide s'il n'y en a pas
+    #[serde(default)]
+    pub modele: String,
+    /// Cape sur mesure du serveur (« Toile du créateur ») : elle se dessine sur le site, pas ici
+    #[serde(default)]
+    pub sur_mesure: bool,
+    /// Ses styles (cosmétiques du serveur) ; `url` et `modele` sont ceux du style choisi
+    #[serde(default)]
+    pub styles: Vec<StyleCape>,
+    #[serde(default)]
+    pub style: String,
+    /// Genre d'un cosmétique du serveur (mangas, series, films…), pour le menu de tri ; "" sinon
+    #[serde(default)]
+    pub genre: String,
+    /// masque : monté (> 0) ou descendu (< 0) de quelques pixels par le joueur, à la hauteur de ses yeux
+    pub hauteur: i32,
+}
+
+/// Un style d'un cosmétique du serveur (Original, Or pur, Néon…).
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct StyleCape {
+    pub id: String,
+    pub nom: String,
+    /// couleur de sa pastille, « #rrggbb »
+    pub teinte: String,
+    /// « inclus », « jetons » ou « vote »
+    pub acces: String,
+    pub prix: u32,
+    /// le palier de vote qui le donne (« vote »)
+    pub palier: String,
+    pub possede: bool,
+    pub url: String,
+    pub modele: String,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -19,6 +64,13 @@ pub struct Profil {
     pub skin_url: String,
     pub fin: bool,
     pub capes: Vec<Cape>,
+    /// Chapeaux et ailes du serveur (vides pour un compte Microsoft) : même forme que les capes
+    #[serde(default)]
+    pub chapeaux: Vec<Cape>,
+    #[serde(default)]
+    pub ailes: Vec<Cape>,
+    #[serde(default)]
+    pub masques: Vec<Cape>,
 }
 
 #[derive(Deserialize)]
@@ -88,8 +140,9 @@ pub async fn profil() -> anyhow::Result<Profil> {
         capes: p
             .capes
             .into_iter()
-            .map(|c| Cape { active: c.state == "ACTIVE", nom: majuscule(&c.alias), id: c.id, url: c.url })
+            .map(|c| Cape { active: c.state == "ACTIVE", nom: majuscule(&c.alias), id: c.id, url: c.url, verrouillee: false, rarete: String::new(), visage: false, elytres: String::new(), modele: String::new(), sur_mesure: false, styles: Vec::new(), style: String::new(), genre: String::new(), hauteur: 0 })
             .collect(),
+        ..Default::default()
     })
 }
 
@@ -662,6 +715,111 @@ pub fn rendre_elytres(png: &[u8]) -> Option<RgbaImage> {
     Some(r)
 }
 
+fn en_png(img: &RgbaImage) -> Option<Vec<u8>> {
+    let mut png = Vec::new();
+    img.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
+    Some(png)
+}
+
+/// Le skin avec un chapeau du serveur posé sur le calque de la tête (zone 32..63 × 0..15), là où
+/// le chapeau a des pixels : exactement ce que le serveur envoie au jeu.
+pub fn poser_chapeau(skin: &[u8], chapeau: &[u8]) -> Option<Vec<u8>> {
+    let mut s = image::load_from_memory(skin).ok()?.to_rgba8();
+    let c = image::load_from_memory(chapeau).ok()?.to_rgba8();
+    if s.width() != 64 || c.width() != 64 {
+        return None;
+    }
+    for y in 0..16.min(s.height()).min(c.height()) {
+        for x in 32..64 {
+            let p = *c.get_pixel(x, y);
+            if p[3] > 0 {
+                s.put_pixel(x, y, p);
+            }
+        }
+    }
+    en_png(&s)
+}
+
+/// Un skin en 64 × 64 : l'ancien format 64 × 32 complété (bras et jambe gauches = ceux de droite).
+fn skin_64(png: &[u8]) -> Option<RgbaImage> {
+    let s = image::load_from_memory(png).ok()?.to_rgba8();
+    if s.width() != 64 {
+        return None;
+    }
+    if s.height() == 64 {
+        return Some(s);
+    }
+    let mut n = RgbaImage::new(64, 64);
+    imageops::overlay(&mut n, &s, 0, 0);
+    imageops::overlay(&mut n, &imageops::crop_imm(&s, 0, 16, 16, 16).to_image(), 16, 48);
+    imageops::overlay(&mut n, &imageops::crop_imm(&s, 40, 16, 16, 16).to_image(), 32, 48);
+    Some(n)
+}
+
+/// Le skin avec ce qui se porte dans le dos (sac, arme, bouclier, ailes repliées) posé sur le
+/// calque du corps, là où l'objet a des pixels : exactement ce que le serveur envoie au jeu.
+pub fn poser_dos(skin: &[u8], dos: &[u8]) -> Option<Vec<u8>> {
+    let mut s = skin_64(skin)?;
+    let d = image::load_from_memory(dos).ok()?.to_rgba8();
+    if (d.width(), d.height()) != (64, 64) {
+        return None;
+    }
+    for (x, y, p) in d.enumerate_pixels() {
+        if p[3] > 0 {
+            s.put_pixel(x, y, *p);
+        }
+    }
+    en_png(&s)
+}
+
+/// Aperçu d'un objet de dos du serveur : Steve vu de dos (tête, bras, corps), l'objet sur le corps.
+pub fn rendre_dos(png: &[u8]) -> Option<RgbaImage> {
+    let s = image::load_from_memory(&poser_dos(include_bytes!("../../assets/steve.png"), png)?).ok()?.to_rgba8();
+    let mut r = RgbaImage::from_pixel(16, 22, Rgba([0, 0, 0, 0]));
+    // (x, y, l, h) dans la texture → (x, y) dans l'aperçu ; de dos, la droite du joueur est à droite
+    let morceaux: [(u32, u32, u32, u32, i64, i64); 10] = [
+        (24, 8, 8, 8, 4, 0),
+        (56, 8, 8, 8, 4, 0),
+        (12, 20, 4, 2, 8, 20),
+        (28, 52, 4, 2, 4, 20),
+        (52, 20, 4, 12, 12, 8),
+        (44, 52, 4, 12, 0, 8),
+        (52, 36, 4, 12, 12, 8),
+        (60, 52, 4, 12, 0, 8),
+        (32, 20, 8, 12, 4, 8),
+        (32, 36, 8, 12, 4, 8),
+    ];
+    for (x, y, l, h, dx, dy) in morceaux {
+        imageops::overlay(&mut r, &imageops::crop_imm(&s, x, y, l, h).to_image(), dx, dy);
+    }
+    Some(imageops::resize(&r, 64, 88, imageops::FilterType::Nearest))
+}
+
+/// Texture de cape et d'élytres : la cape portée (s'il y en a une), et le dessin des ailes du
+/// serveur sur les élytres (zone 22..45 × 0..21), transparence comprise (la forme des ailes).
+pub fn combiner_ailes(cape: Option<&[u8]>, ailes: &[u8]) -> Option<Vec<u8>> {
+    let a = image::load_from_memory(ailes).ok()?.to_rgba8();
+    if a.width() != 64 || a.height() < 22 {
+        return None;
+    }
+    let mut t = cape
+        .and_then(|c| image::load_from_memory(c).ok())
+        .map(|c| c.to_rgba8())
+        .filter(|c| c.width() == 64 && c.height() == 32)
+        .unwrap_or_else(|| RgbaImage::new(64, 32));
+    for y in 0..22 {
+        for x in 22..46 {
+            t.put_pixel(x, y, *a.get_pixel(x, y));
+        }
+    }
+    en_png(&t)
+}
+
+/// Aperçu d'un chapeau du serveur : la tête de Steve coiffée, vue de face.
+pub fn rendre_chapeau(png: &[u8]) -> Option<RgbaImage> {
+    rendre_tete(&poser_chapeau(include_bytes!("../../assets/steve.png"), png)?)
+}
+
 /// Texture 64 × 32 de la cape et des élytres Misty, dessinée comme sur la boutique du site :
 /// cape en dégradé nuit avec un nuage, élytres en plumes avec un croissant de lune. PNG en mémoire.
 /// Texture de la cape early player (cape et élytres), la même que celle du mod.
@@ -897,6 +1055,84 @@ fn tourner_inverse(v: [f32; 3], incline: f32, roulis: f32) -> [f32; 3] {
     [x, y * cx + z * sx, -y * sx + z * cx]
 }
 
+/// Le modèle 3D d'un cosmétique du serveur (chapeau, masque, objet de dos) : des cubes de couleur
+/// accrochés à la tête ou au corps (format de `serveur-auth/outils/modeles-3d.js`).
+#[derive(Clone, Debug, Default)]
+pub struct Modele3d {
+    pub parties: Vec<Partie3d>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Partie3d {
+    /// accrochée à la tête (sinon au corps)
+    pub tete: bool,
+    /// point autour duquel la partie est tournée (repère de l'os)
+    pub pivot: [f32; 3],
+    /// (incline, roulis) en radians, comme les élytres
+    pub rot: Option<[f32; 2]>,
+    /// (coin min, coin max, couleur), repère de l'os : y depuis le cou (tête) ou la taille (corps)
+    pub cubes: Vec<([f32; 3], [f32; 3], [u8; 3])>,
+}
+
+/// Lit un modèle 3D (JSON du serveur). None s'il est illisible.
+pub fn lire_modele(json: &[u8]) -> Option<Modele3d> {
+    let v: serde_json::Value = serde_json::from_slice(json).ok()?;
+    let nombre = |x: &serde_json::Value| x.as_f64().map(|f| f as f32);
+    let triple = |x: Option<&serde_json::Value>| -> Option<[f32; 3]> {
+        let a = x?.as_array()?;
+        Some([nombre(a.first()?)?, nombre(a.get(1)?)?, nombre(a.get(2)?)?])
+    };
+    let mut parties = Vec::new();
+    for p in v.get("parties")?.as_array()? {
+        let mut cubes = Vec::new();
+        for c in p.get("cubes")?.as_array()? {
+            let c = c.as_array()?;
+            let f: Vec<f32> = c.iter().take(6).filter_map(nombre).collect();
+            let hex = c.get(6)?.as_str()?.trim_start_matches('#');
+            let couleur = u32::from_str_radix(hex, 16).ok()?;
+            if f.len() == 6 {
+                cubes.push(([f[0], f[1], f[2]], [f[3], f[4], f[5]], [(couleur >> 16) as u8, (couleur >> 8) as u8, couleur as u8]));
+            }
+        }
+        let rot = p.get("rot").and_then(|r| r.as_array()).and_then(|r| Some([nombre(r.first()?)?, nombre(r.get(1)?)?]));
+        parties.push(Partie3d { tete: p.get("os").and_then(|o| o.as_str()) == Some("tete"), pivot: triple(p.get("pivot")).unwrap_or([0.0; 3]), rot, cubes });
+    }
+    Some(Modele3d { parties })
+}
+
+/// Vignette d'un modèle 3D : la tête de Steve coiffée (vue de trois quarts), ou Steve de dos avec
+/// l'objet, recadrée et mise à l'échelle (96 × 96).
+pub fn rendre_vignette_3d(m: &Modele3d) -> Option<RgbaImage> {
+    let steve = image::load_from_memory(include_bytes!("../../assets/steve.png")).ok()?.to_rgba8();
+    let dos = m.parties.iter().any(|p| !p.tete);
+    let yaw = if dos { std::f32::consts::PI + 0.55 } else { 0.6 };
+    let (img, carte) = rendre_live_parties(&steve, None, false, false, Anim::Repos, 0.0, yaw, 0.38, &[], std::slice::from_ref(m))?;
+    let voulues: &[u8] = if dos { &[partie::CORPS, partie::BRAS_D, partie::BRAS_G] } else { &[partie::TETE] };
+    let (mut x0, mut y0, mut x1, mut y1) = (LIVE, LIVE, 0, 0);
+    for (i, p) in carte.iter().enumerate() {
+        if voulues.contains(p) {
+            let (x, y) = (i as u32 % LIVE, i as u32 / LIVE);
+            (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
+        }
+    }
+    if x1 <= x0 || y1 <= y0 {
+        return None;
+    }
+    let cote = (x1 - x0).max(y1 - y0) + 8;
+    let (cx, cy) = ((x0 + x1) / 2, (y0 + y1) / 2);
+    let mut carre = RgbaImage::new(cote, cote);
+    let (ox, oy) = (cx as i64 - cote as i64 / 2, cy as i64 - cote as i64 / 2);
+    for y in 0..cote {
+        for x in 0..cote {
+            let (sx, sy) = (ox + x as i64, oy + y as i64);
+            if sx >= 0 && sy >= 0 && (sx as u32) < LIVE && (sy as u32) < LIVE {
+                carre.put_pixel(x, y, *img.get_pixel(sx as u32, sy as u32));
+            }
+        }
+    }
+    Some(imageops::resize(&carre, 96, 96, imageops::FilterType::Triangle))
+}
+
 /// Partie du corps visible en un pixel du rendu en direct (`rendre_live_parties`).
 #[allow(dead_code)] // les bras et les jambes ne mènent à aucun emplacement (pour l'instant)
 pub mod partie {
@@ -930,7 +1166,7 @@ fn fils_du_rendu() -> &'static rayon::ThreadPool {
     })
 }
 
-pub fn rendre_live_parties(skin: &RgbaImage, cape: Option<&RgbaImage>, fin: bool, elytres: bool, anim: Anim, t: f32, yaw: f32, pitch: f32, surbrillance: &[u8]) -> Option<(RgbaImage, Vec<u8>)> {
+pub fn rendre_live_parties(skin: &RgbaImage, cape: Option<&RgbaImage>, fin: bool, elytres: bool, anim: Anim, t: f32, yaw: f32, pitch: f32, surbrillance: &[u8], modeles: &[Modele3d]) -> Option<(RgbaImage, Vec<u8>)> {
     if skin.width() != 64 || skin.height() < 32 {
         return None;
     }
@@ -993,6 +1229,51 @@ pub fn rendre_live_parties(skin: &RgbaImage, cape: Option<&RgbaImage>, fin: bool
         c.decale = p.corps.decale;
         boites.push((c, 1));
     }
+    let nb_cape = boites.len();
+
+    // les cosmétiques en 3D : des cubes de couleur. Leur « texture » est une palette (4 nuances
+    // par couleur : devant, dos, côtés, dessus), chaque face prend un pixel de la palette.
+    let mut palette: Vec<[u8; 3]> = Vec::new();
+    for m in modeles {
+        for partie3d in &m.parties {
+            let membre = if partie3d.tete { p.tete } else { p.corps };
+            let base = if partie3d.tete { 24.0 } else { 12.0 };
+            for (a, b, couleur) in &partie3d.cubes {
+                let i = palette.iter().position(|c| c == couleur).unwrap_or_else(|| {
+                    palette.push(*couleur);
+                    palette.len() - 1
+                }) as u32;
+                let r = |k: u32| Region(i * 4 + k, 0, 1, 1);
+                let mut cube = Boite {
+                    min: [a[0], base + a[1], a[2]],
+                    max: [b[0], base + b[1], b[2]],
+                    faces: [r(0), r(1), r(2), r(2)],
+                    miroir: false,
+                    incline: membre.incline,
+                    roulis: membre.roulis,
+                    pivot: membre.pivot,
+                    decale: membre.decale,
+                    dessus: Some([r(3), r(1)]),
+                };
+                if let Some([incline, roulis]) = partie3d.rot {
+                    cube.incline = incline + membre.incline;
+                    cube.roulis = roulis;
+                    cube.pivot = [partie3d.pivot[0], base + partie3d.pivot[1], partie3d.pivot[2]];
+                }
+                boites.push((cube, if partie3d.tete { 0 } else { 1 }));
+            }
+        }
+    }
+    let palette_img = {
+        let mut img = RgbaImage::new((palette.len() as u32 * 4).max(1), 1);
+        for (i, c) in palette.iter().enumerate() {
+            for (k, nuance) in [1.0f32, 0.86, 0.78, 1.14].into_iter().enumerate() {
+                let n = |v: u8| (v as f32 * nuance).round().min(255.0) as u8;
+                img.put_pixel(i as u32 * 4 + k as u32, 0, Rgba([n(c[0]), n(c[1]), n(c[2]), 255]));
+            }
+        }
+        img
+    };
 
     // Caméra orthographique sur une sphère autour du personnage
     let (sy_, cy_) = yaw.sin_cos();
@@ -1005,7 +1286,19 @@ pub fn rendre_live_parties(skin: &RgbaImage, cape: Option<&RgbaImage>, fin: bool
         vers_camera[2] * droite[0] - vers_camera[0] * droite[2],
         vers_camera[0] * droite[1] - vers_camera[1] * droite[0],
     ];
-    let centre = [0.0, 16.0 - 4.0 * (p.global / 1.25).clamp(0.0, 1.0), 0.0];
+    // un cosmétique qui dépasse (haut-de-forme, ailes) : la caméra recule juste ce qu'il faut
+    let (mut bas, mut sommet) = (0.0f32, 32.0f32);
+    for m in modeles {
+        for partie3d in &m.parties {
+            let base = if partie3d.tete { 24.0 } else { 12.0 };
+            for (a, b, _) in &partie3d.cubes {
+                bas = bas.min(base + a[1]);
+                sommet = sommet.max(base + b[1]);
+            }
+        }
+    }
+    let echelle = ECHELLE.min(LIVE as f32 / (sommet - bas + 4.0));
+    let centre = [0.0, (bas + sommet) / 2.0 - 4.0 * (p.global / 1.25).clamp(0.0, 1.0), 0.0];
     let origine = [centre[0] + vers_camera[0] * 100.0, centre[1] + vers_camera[1] * 100.0, centre[2] + vers_camera[2] * 100.0];
 
     // tout le modèle basculé (vol) autour de la taille, puis chaque boîte dans son propre repère
@@ -1026,13 +1319,29 @@ pub fn rendre_live_parties(skin: &RgbaImage, cape: Option<&RgbaImage>, fin: bool
     let parties: Vec<u8> = boites
         .iter()
         .enumerate()
-        .map(|(i, (_, partie))| if i >= nb_skin { if elytres { partie::ELYTRES } else { partie::CAPE } } else { *partie as u8 })
+        .map(|(i, (_, partie))| {
+            if i >= nb_skin && i < nb_cape {
+                if elytres {
+                    partie::ELYTRES
+                } else {
+                    partie::CAPE
+                }
+            } else {
+                *partie as u8
+            }
+        })
         .collect();
     let posees: Vec<BoitePosee> = boites
         .iter()
         .enumerate()
         .map(|(i, (boite, _))| {
-            let texture = if i >= nb_skin { cape_img.as_ref().unwrap() } else { skin };
+            let texture = if i >= nb_cape {
+                &palette_img
+            } else if i >= nb_skin {
+                cape_img.as_ref().unwrap()
+            } else {
+                skin
+            };
             let [px, py, pz] = boite.pivot;
             let [dx, dy, dz] = boite.decale;
             let o = tourner_inverse([o_m[0] - dx - px, o_m[1] - dy - py, o_m[2] - dz - pz], boite.incline, boite.roulis);
@@ -1065,7 +1374,7 @@ pub fn rendre_live_parties(skin: &RgbaImage, cape: Option<&RgbaImage>, fin: bool
                 let sx = v[0] * bp.droite[0] + v[1] * bp.droite[1] + v[2] * bp.droite[2];
                 let sy = v[0] * bp.haut[0] + v[1] * bp.haut[1] + v[2] * bp.haut[2];
                 // pixel dont le centre est en (sx, sy) : voir le calcul de sx et sy plus bas
-                let (px, py) = (sx * ECHELLE + demi - 0.5, demi - sy * ECHELLE - 0.5);
+                let (px, py) = (sx * echelle + demi - 0.5, demi - sy * echelle - 0.5);
                 x0 = x0.min(px);
                 x1 = x1.max(px);
                 y0 = y0.min(py);
@@ -1105,9 +1414,9 @@ pub fn rendre_live_parties(skin: &RgbaImage, cape: Option<&RgbaImage>, fin: bool
                         }
                         let x0 = candidates.iter().map(|&i| rectangles[i][0]).min().unwrap_or(0);
                         let x1 = candidates.iter().map(|&i| rectangles[i][1]).max().unwrap_or(0);
-                        let sy = (demi - (py as f32 + 0.5)) / ECHELLE;
+                        let sy = (demi - (py as f32 + 0.5)) / echelle;
                         for px in x0..x1 {
-                            let sx = (px as f32 + 0.5 - demi) / ECHELLE;
+                            let sx = (px as f32 + 0.5 - demi) / echelle;
                             let mut meilleur: Option<(f32, Rgba<u8>, u8)> = None;
                             for &i in candidates.iter() {
                                 if !(rectangles[i][0]..rectangles[i][1]).contains(&px) {
@@ -1183,14 +1492,14 @@ mod tests_live {
         let steve = image::load_from_memory(include_bytes!("../../assets/steve.png")).unwrap().to_rgba8();
         let cape = image::load_from_memory(texture_misty()).unwrap().to_rgba8();
         // de face : la tête est en haut, au milieu
-        let (_, face) = rendre_live_parties(&steve, Some(&cape), false, false, Anim::Repos, 0.0, 0.0, 0.0, &[]).unwrap();
+        let (_, face) = rendre_live_parties(&steve, Some(&cape), false, false, Anim::Repos, 0.0, 0.0, 0.0, &[], &[]).unwrap();
         let tete = (0..LIVE as usize).find_map(|y| (face[y * LIVE as usize + LIVE as usize / 2] != partie::AUCUNE).then_some(y)).unwrap();
         assert_eq!(face[tete * LIVE as usize + LIVE as usize / 2], partie::TETE);
         // de dos : la cape couvre le milieu du corps
-        let (_, dos) = rendre_live_parties(&steve, Some(&cape), false, false, Anim::Repos, 0.0, std::f32::consts::PI, 0.0, &[]).unwrap();
+        let (_, dos) = rendre_live_parties(&steve, Some(&cape), false, false, Anim::Repos, 0.0, std::f32::consts::PI, 0.0, &[], &[]).unwrap();
         assert_eq!(dos[(LIVE as usize / 2) * LIVE as usize + LIVE as usize / 2], partie::CAPE);
         // avec des élytres
-        let (_, ailes) = rendre_live_parties(&steve, Some(&cape), false, true, Anim::Repos, 0.0, std::f32::consts::PI, 0.0, &[]).unwrap();
+        let (_, ailes) = rendre_live_parties(&steve, Some(&cape), false, true, Anim::Repos, 0.0, std::f32::consts::PI, 0.0, &[], &[]).unwrap();
         assert!(ailes.contains(&partie::ELYTRES));
     }
 
@@ -1198,7 +1507,7 @@ mod tests_live {
     fn toutes_les_animations_se_dessinent() {
         let steve = image::load_from_memory(include_bytes!("../../assets/steve.png")).unwrap().to_rgba8();
         for a in 0..5 {
-            let img = rendre_live_parties(&steve, None, false, a == 3, Anim::depuis(a), 0.4, 0.5, 0.3, &[]).unwrap().0;
+            let img = rendre_live_parties(&steve, None, false, a == 3, Anim::depuis(a), 0.4, 0.5, 0.3, &[], &[]).unwrap().0;
             assert_eq!(img.dimensions(), (LIVE, LIVE));
             assert!(img.pixels().any(|p| p[3] == 255), "animation {a} vide");
         }
@@ -1217,7 +1526,7 @@ mod tests_live {
         for a in 0..5 {
             for i in 0..24 {
                 let yaw = i as f32 * 0.27;
-                let img = rendre_live_parties(&steve, Some(&cape), i % 2 == 0, a == 3, Anim::depuis(a), i as f32 * 0.13, yaw, 0.2 + (i % 5) as f32 * 0.1, &[]).unwrap().0;
+                let img = rendre_live_parties(&steve, Some(&cape), i % 2 == 0, a == 3, Anim::depuis(a), i as f32 * 0.13, yaw, 0.2 + (i % 5) as f32 * 0.1, &[], &[]).unwrap().0;
                 n += 1;
                 if let Some(d) = &dossier {
                     img.save(format!("{d}/{a}-{i}.png")).unwrap();
@@ -1243,11 +1552,77 @@ mod tests_planche {
         for a in 0..5 {
             for (ligne, yaw) in [(0u32, 0.35f32), (1, std::f32::consts::FRAC_PI_2), (2, 2.6)] {
                 let elytres = a == 3 || a == 4;
-                let img = rendre_live_parties(&steve, Some(&cape), false, elytres, Anim::depuis(a), 0.3, yaw, 0.15, &[]).unwrap().0;
+                let img = rendre_live_parties(&steve, Some(&cape), false, elytres, Anim::depuis(a), 0.3, yaw, 0.15, &[], &[]).unwrap().0;
                 imageops::overlay(&mut planche, &img, (a as u32 * LIVE) as i64, (ligne * LIVE) as i64);
             }
         }
         planche.save(std::path::Path::new(&dossier).join("poses.png")).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod tests_dos {
+    use super::*;
+
+    /// Un objet de dos (un carré rouge sur le dos de la veste) se pose sur le skin et se voit
+    /// dans l'aperçu ; un ancien skin 64 × 32 est complété en 64 × 64.
+    #[test]
+    fn sac_pose_sur_le_dos() {
+        let mut dos = RgbaImage::new(64, 64);
+        for y in 38..44 {
+            for x in 34..38 {
+                dos.put_pixel(x, y, Rgba([200, 30, 30, 255]));
+            }
+        }
+        let dos = en_png(&dos).unwrap();
+        let steve = include_bytes!("../../assets/steve.png");
+        let pose = image::load_from_memory(&poser_dos(steve, &dos).unwrap()).unwrap().to_rgba8();
+        assert_eq!(*pose.get_pixel(35, 40), Rgba([200, 30, 30, 255]));
+        let ancien = en_png(&imageops::crop_imm(&pose, 0, 0, 64, 32).to_image()).unwrap();
+        assert_eq!(image::load_from_memory(&poser_dos(&ancien, &dos).unwrap()).unwrap().height(), 64);
+        let apercu = rendre_dos(&dos).unwrap();
+        assert!(apercu.pixels().any(|p| *p == Rgba([200, 30, 30, 255])));
+    }
+
+    /// Un modèle 3D (un haut-de-forme rouge au-dessus de la tête) se lit, se dessine sur le
+    /// personnage (plus haut que la tête seule) et donne une vignette.
+    #[test]
+    fn modele_3d_en_relief() {
+        let json = br##"{"parties":[{"os":"tete","cubes":[[-4,8,-4,4,15,4,"#c81e1e"],[-6,8,-6,6,9,6,"#141414"]]},{"os":"corps","pivot":[1,12,-3],"rot":[0.2,0.3],"cubes":[[0,0,-5,6,10,-4,"#ffffff"]]}]}"##;
+        let m = lire_modele(json).expect("modèle lisible");
+        assert_eq!(m.parties.len(), 2);
+        assert_eq!(m.parties[0].cubes[0].2, [200, 30, 30]);
+        assert!(m.parties[1].rot.is_some());
+        let steve = image::load_from_memory(include_bytes!("../../assets/steve.png")).unwrap().to_rgba8();
+        let haut = |img: &RgbaImage| (0..LIVE).find(|&y| (0..LIVE).any(|x| img.get_pixel(x, y)[3] > 0)).unwrap();
+        let (sans, _) = rendre_live_parties(&steve, None, false, false, Anim::Repos, 0.0, 0.5, 0.2, &[], &[]).unwrap();
+        let (avec, carte) = rendre_live_parties(&steve, None, false, false, Anim::Repos, 0.0, 0.5, 0.2, &[], std::slice::from_ref(&m)).unwrap();
+        // le chapeau tient en entier dans l'image (la caméra a reculé) et la tête aussi
+        assert!(haut(&avec) > 2 && haut(&sans) > 2, "rien n'est coupé en haut");
+        assert!(avec.pixels().any(|p| p[0] > 150 && p[1] < 60 && p[2] < 60));
+        assert!(carte.contains(&partie::TETE));
+        assert!(rendre_vignette_3d(&m).is_some());
+    }
+
+    /// Temps d'une image du studio avec les modèles les plus lourds du serveur (à lancer à la main :
+    /// cargo test --release -- --ignored temps_modeles --nocapture).
+    #[test]
+    #[ignore]
+    fn temps_modeles() {
+        let dossier = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../serveur-auth/cosmetiques/modeles");
+        let lire = |id: &str| lire_modele(&std::fs::read(dossier.join(format!("{id}.json"))).unwrap()).unwrap();
+        let modeles = [lire("chevalier"), lire("chasseur-primes"), lire("fee")];
+        let steve = image::load_from_memory(include_bytes!("../../assets/steve.png")).unwrap().to_rgba8();
+        let debut = std::time::Instant::now();
+        for i in 0..30 {
+            rendre_live_parties(&steve, None, false, false, Anim::Marche, i as f32 * 0.03, i as f32 * 0.2, 0.2, &[], &modeles).unwrap();
+        }
+        println!("image du studio avec 3 modèles lourds : {:?}", debut.elapsed() / 30);
+        let debut = std::time::Instant::now();
+        for i in 0..30 {
+            rendre_live_parties(&steve, None, false, false, Anim::Marche, i as f32 * 0.03, i as f32 * 0.2, 0.2, &[], &[]).unwrap();
+        }
+        println!("image du studio sans modèle : {:?}", debut.elapsed() / 30);
     }
 }
 

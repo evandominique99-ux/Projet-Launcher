@@ -110,7 +110,7 @@ pub fn ouvrir(app: &App) {
 
 /// La console s'ouvre-t-elle toute seule au lancement du jeu ?
 pub fn auto() -> bool {
-    settings::get_bool(settings::CONSOLE, true)
+    settings::get_bool(settings::CONSOLE, false)
 }
 
 fn garde(filtre: i32, recherche: &str, l: &journal::Ligne) -> bool {

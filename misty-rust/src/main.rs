@@ -35,7 +35,7 @@ thread_local! {
 }
 
 fn main() {
-    // Lanceur fixe (<racine>\Misty.exe, visé par les raccourcis et les épingles) : il démarre la
+    // Lanceur fixe (<racine>\SparnaCraft.exe, visé par les raccourcis et les épingles) : il démarre la
     // version la plus récente et se ferme
     if services::lanceur::relayer() {
         return;
@@ -88,7 +88,14 @@ fn main() {
         capture(&app, std::path::PathBuf::from(dossier));
     }
 
-    slint::run_event_loop().expect("boucle de l'interface");
+    // la boucle s'arrête quand on le demande, pas quand la fenêtre se cache : le mode perf cache le
+    // launcher pendant une partie (il la suit, puis se ferme avec elle). Fermer la fenêtre (Alt+F4,
+    // barre des tâches) quitte toujours.
+    app.ui.window().on_close_requested(|| {
+        let _ = slint::quit_event_loop();
+        slint::CloseRequestResponse::HideWindow
+    });
+    slint::run_event_loop_until_quit().expect("boucle de l'interface");
     services::journal::info("Fermeture de Misty");
     services::presence::quitter(runtime.handle());
 
@@ -129,7 +136,126 @@ fn capture(app: &Rc<ui::App>, dossier: std::path::PathBuf) {
         attendre(400).await;
         photo(&app, "00-chargement-2", &dossier);
         attendre(5300).await;
+        // la proposition des mises à jour automatiques ne doit pas cacher les pages
+        app.ui.global::<AppState>().set_update_offer(false);
         photo(&app, "0-accueil", &dossier);
+        // MISTY_CAPTURE_STYLES : la liste des chapeaux du Skin avec ses styles, puis on quitte
+        if std::env::var("MISTY_CAPTURE_STYLES").is_ok() {
+            if app.ui.global::<DialogState>().get_visible() {
+                app.ui.global::<DialogState>().invoke_cancel();
+            }
+            app.ui.global::<AppState>().set_account_choice(false);
+            app.ui.global::<AppState>().invoke_nav_clicked(7);
+            attendre(1500).await;
+            let st = app.ui.global::<SkinState>();
+            let style = |id: &str, nom: &str, c: (u8, u8, u8), active: bool, locked: bool, label: &str| StyleItem {
+                id: id.into(),
+                name: nom.into(),
+                color: slint::Color::from_rgb_u8(c.0, c.1, c.2),
+                active,
+                locked,
+                label: label.into(),
+            };
+            st.set_hat_styles(ui::modele(vec![
+                style("base", "Base", (30, 30, 30), false, false, ""),
+                style("dore", "Doré", (240, 200, 60), true, false, ""),
+                style("divin", "Divin", (230, 70, 90), false, false, ""),
+                style("bleu", "Divin bleu", (60, 140, 240), false, true, "50"),
+                style("instinct", "Instinct ultime", (200, 210, 230), false, true, "Vote"),
+            ]));
+            st.set_hat_style_name("Doré".into());
+            st.set_over_armor_available(true);
+            st.set_over_armor(true);
+            attendre(400).await;
+            photo(&app, "styles-cosmetiques", &dossier);
+            st.set_popup(2);
+            attendre(900).await;
+            photo(&app, "styles-chapeaux", &dossier);
+            let _ = slint::quit_event_loop();
+            return;
+        }
+        // MISTY_CAPTURE_PERF : le menu du mode performance, en clair puis en sombre, puis on quitte
+        if std::env::var("MISTY_CAPTURE_PERF").is_ok() {
+            if app.ui.global::<DialogState>().get_visible() {
+                app.ui.global::<DialogState>().invoke_cancel();
+            }
+            let etat = app.ui.global::<AppState>();
+            etat.set_account_choice(false);
+            etat.set_perf_mode(true);
+            etat.set_perf_applis(true);
+            etat.set_perf_exceptions(ui::modele_textes(&["discord.exe".to_string()]));
+            etat.set_perf_ouvertes(ui::modele_textes(&["chrome.exe".to_string(), "spotify.exe".to_string()]));
+            etat.set_perf_menu(true);
+            // assez haute pour voir tout le menu, conseils compris
+            app.ui.window().set_size(slint::LogicalSize::new(1180.0, 1180.0));
+            for (mode, suffixe) in [(0, "clair"), (1, "sombre")] {
+                app.ui.global::<Theme>().set_mode(mode);
+                attendre(900).await;
+                photo(&app, &format!("perf-menu-{suffixe}"), &dossier);
+            }
+            let _ = slint::quit_event_loop();
+            return;
+        }
+        // MISTY_CAPTURE_PROJET : écran d'entrée, accueil, amis et comptes, en clair puis en sombre
+        if std::env::var("MISTY_CAPTURE_PROJET").is_ok() {
+            if app.ui.global::<DialogState>().get_visible() {
+                app.ui.global::<DialogState>().invoke_cancel();
+            }
+            for (mode, suffixe) in [(0, "clair"), (1, "sombre")] {
+                app.ui.global::<Theme>().set_mode(mode);
+                ui::home::ouvrir_choix(&app);
+                attendre(900).await;
+                photo(&app, &format!("p1-entree-{suffixe}"), &dossier);
+                // le formulaire (aucun compte connu) avec Google & co, puis l'attente du navigateur
+                {
+                    let etat = app.ui.global::<AppState>();
+                    let memo = etat.get_server_account();
+                    etat.set_server_account("".into());
+                    let f: Vec<slint::SharedString> = vec!["google".into(), "discord".into(), "microsoft".into()];
+                    etat.set_oauth_providers(slint::ModelRc::new(slint::VecModel::from(f)));
+                    attendre(500).await;
+                    photo(&app, &format!("p1-entree-formulaire-{suffixe}"), &dossier);
+                    etat.set_oauth_wait("google".into());
+                    attendre(500).await;
+                    photo(&app, &format!("p1-entree-attente-{suffixe}"), &dossier);
+                    etat.set_oauth_wait("".into());
+                    etat.set_server_account(memo);
+                }
+                app.ui.global::<AppState>().set_account_choice(false);
+                app.ui.global::<AppState>().invoke_nav_clicked(0);
+                attendre(900).await;
+                photo(&app, &format!("p2-accueil-{suffixe}"), &dossier);
+                app.ui.global::<AppState>().invoke_nav_clicked(8);
+                attendre(2500).await;
+                photo(&app, &format!("p3-amis-{suffixe}"), &dossier);
+                app.ui.global::<FriendsState>().set_tab(2);
+                attendre(500).await;
+                photo(&app, &format!("p3-demandes-{suffixe}"), &dossier);
+                app.ui.global::<FriendsState>().set_tab(0);
+                app.ui.global::<AppState>().invoke_nav_clicked(7);
+                attendre(3500).await;
+                photo(&app, &format!("p5-skin-{suffixe}"), &dossier);
+                // les listes des chapeaux, des masques et des ailes du serveur
+                for (n, nom) in [(2, "chapeaux"), (4, "masques"), (1, "ailes")] {
+                    app.ui.global::<SkinState>().set_popup(n);
+                    attendre(700).await;
+                    photo(&app, &format!("p5-skin-{nom}-{suffixe}"), &dossier);
+                }
+                app.ui.global::<SkinState>().set_popup(-1);
+                app.ui.global::<AppState>().invoke_nav_clicked(4);
+                attendre(1200).await;
+                photo(&app, &format!("p6-packs-{suffixe}"), &dossier);
+                ui::settings::ouvrir(&app);
+                app.ui.global::<SettingsState>().set_section(2);
+                attendre(900).await;
+                photo(&app, &format!("p4-comptes-{suffixe}"), &dossier);
+                ui::settings::fermer(&app);
+                app.ui.global::<AppState>().invoke_nav_clicked(0);
+                attendre(400).await;
+            }
+            let _ = slint::quit_event_loop();
+            return;
+        }
         // MISTY_CAPTURE_ACCUEIL : l'accueil, plusieurs images à la suite (pour voir ce qui bouge)
         if std::env::var("MISTY_CAPTURE_ACCUEIL").is_ok() {
             if app.ui.global::<DialogState>().get_visible() {

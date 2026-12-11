@@ -1,0 +1,101 @@
+/* Le panneau d'administration de l'équipe (panneau.js) : dans le bleu du site, des tableaux lisibles,
+   des graphiques fins. */
+.menu-panneau { color: #CFE0FF !important; }
+#panneau-contenu { max-width: 1180px; margin: 0 auto; }
+.pn-vide { text-align: center; color: var(--doux); padding: 30px 0; }
+.pn-aide { margin: 4px 0 12px; font-size: 13px; color: var(--doux); line-height: 1.5; }
+
+/* le verrou */
+.pn-verrou { max-width: 420px; margin: 10px auto; padding: 30px; display: flex; flex-direction: column; gap: 12px; text-align: center; }
+.pn-verrou h2 { margin: 0; font-size: 22px; }
+.pn-verrou input { text-align: center; letter-spacing: 3px; font-size: 16px; }
+
+/* la barre du haut : les onglets, le rôle, le verrou */
+.pn-haut { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.pn-onglets { flex-wrap: wrap; }
+.pn-onglets button.actif { background: rgba(127, 166, 255, .18); color: #fff; }
+.pn-role { margin-left: auto; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #CFE0FF; background: rgba(127, 166, 255, .14); border: 1px solid rgba(127, 166, 255, .35); }
+.pn-corps { display: flex; flex-direction: column; gap: 16px; }
+
+/* les chiffres en tuiles */
+.pn-tuiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.pn-tuile { display: flex; flex-direction: column; gap: 2px; padding: 16px 18px; border-radius: 16px; background: var(--verre); border: 1px solid var(--bord); }
+.pn-tuile b { font-family: var(--pixel); font-size: 26px; color: #E8EEFF; line-height: 1.1; }
+.pn-tuile span { font-size: 13px; color: #CFE0FF; font-weight: 600; }
+.pn-tuile small { font-size: 12px; color: var(--doux); line-height: 1.4; }
+
+/* les blocs et les graphiques */
+.pn-bloc { padding: 18px 20px; }
+.pn-bloc h3 { margin: 0 0 2px; font-size: 16px; }
+.pn-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
+.pn-graphe { position: relative; width: 100%; }
+.pn-graphe canvas { display: block; width: 100%; cursor: crosshair; }
+.pn-bulle { position: absolute; z-index: 2; min-width: 120px; max-width: 220px; padding: 8px 10px; border-radius: 10px; pointer-events: none; background: rgba(8, 12, 26, .95); border: 1px solid var(--bord-fort, rgba(157, 187, 255, .4)); box-shadow: 0 10px 24px rgba(0, 0, 0, .45); display: flex; flex-direction: column; gap: 2px; }
+.pn-bulle b { font-size: 15px; color: #fff; }
+.pn-bulle span { font-size: 12px; color: var(--doux); }
+
+/* les tableaux */
+.pn-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.pn-table th { text-align: left; font-size: 12px; font-weight: 700; letter-spacing: .5px; color: var(--doux); padding: 8px 10px; border-bottom: 1px solid var(--bord); white-space: nowrap; }
+.pn-table th.triable { cursor: var(--curseur-lien); }
+.pn-table th.monte::after { content: " ▲"; font-size: 9px; }
+.pn-table th.descend::after { content: " ▼"; font-size: 9px; }
+.pn-table td { padding: 8px 10px; border-bottom: 1px solid rgba(157, 187, 255, .08); color: var(--texte); }
+.pn-table td.nb { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pn-table tr.cliquable { cursor: var(--curseur-lien); }
+.pn-table tr.cliquable:hover td { background: rgba(127, 166, 255, .07); }
+.pn-table tr.pn-alerte td { color: #FF9C9C; }
+.pn-detail td { background: rgba(127, 166, 255, .05); }
+.pn-jauge { display: inline-block; width: 54px; height: 6px; border-radius: 3px; vertical-align: middle; background: linear-gradient(90deg, #7FA6FF var(--p), rgba(157, 187, 255, .14) var(--p)); }
+.pn-pastille { margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: #CFE0FF; background: rgba(127, 166, 255, .16); }
+
+/* les champs et les actions */
+.pn-recherche { max-width: 360px; }
+.pn-ligne { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.pn-ligne input, .pn-ligne select, .pn-recherche, .pn-verrou input, .pn-bloc input { padding: 9px 12px; border-radius: 10px; font: inherit; color: var(--texte); background: rgba(7, 11, 22, .6); border: 1px solid var(--bord); }
+.pn-ligne input:focus, .pn-ligne select:focus, .pn-recherche:focus, .pn-verrou input:focus, .pn-bloc input:focus { outline: none; border-color: var(--bord-fort, #7FA6FF); box-shadow: 0 0 0 3px rgba(127, 166, 255, .15); }
+.pn-nombre { width: 110px; }
+.pn-large { flex: 1; min-width: 240px; }
+form.pn-bloc { display: flex; flex-direction: column; gap: 10px; max-width: 460px; }
+.pn-fiche-tete { display: flex; align-items: center; gap: 8px; }
+.pn-fiche-tete h2 { margin: 6px 0 0; font-size: 26px; }
+.pn-puces { display: flex; flex-wrap: wrap; gap: 6px; }
+.pn-puce { display: inline-flex; align-items: center; gap: 4px; padding: 4px 4px 4px 10px; border-radius: 999px; font-size: 12.5px; background: rgba(127, 166, 255, .1); border: 1px solid var(--bord); }
+.pn-retirer { width: 20px; height: 20px; border-radius: 50%; border: 0; padding: 0; font-size: 13px; line-height: 1; color: var(--doux); background: rgba(255, 255, 255, .06); cursor: var(--curseur-lien); }
+.pn-retirer:hover { color: #fff; background: rgba(255, 92, 92, .5); }
+.pn-qui { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; }
+.pn-lien { border: 0; padding: 2px 8px; border-radius: 8px; font: inherit; font-size: 12.5px; color: #CFE0FF; background: rgba(127, 166, 255, .12); cursor: var(--curseur-lien); }
+.pn-lien:hover { background: rgba(127, 166, 255, .25); }
+
+/* l'éditeur de récompense, les saisons */
+.pn-editeur select, .pn-editeur input { min-width: 0; }
+.pn-formulaire { display: flex; flex-direction: column; gap: 10px; }
+.pn-formulaire textarea { padding: 9px 12px; border-radius: 10px; font: inherit; color: var(--texte); background: rgba(7, 11, 22, .6); border: 1px solid var(--bord); resize: vertical; }
+.pn-saison.en-cours { border-color: rgba(127, 166, 255, .55); box-shadow: 0 0 0 1px rgba(127, 166, 255, .25) inset; }
+.pn-podium { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin: 10px 0; }
+.pn-place { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: rgba(7, 11, 22, .35); border: 1px solid var(--bord); }
+.pn-place-titre { font-size: 15px; color: #E8EEFF; }
+.pn-place .pn-editeur .pn-large { min-width: 150px; }
+.pn-puce.rarete-commun { border-color: rgba(169, 180, 200, .5); }
+.pn-puce.rarete-rare { border-color: rgba(85, 170, 255, .6); }
+.pn-puce.rarete-epique { border-color: rgba(190, 110, 255, .6); }
+.pn-puce.rarete-legendaire { border-color: rgba(255, 190, 70, .65); }
+.pn-puce.rarete-mythique { border-color: rgba(255, 90, 140, .65); }
+.pn-table td.pn-doux { color: var(--doux); font-size: 13px; }
+
+/* Support : les demandes de la bulle Brume */
+.pn-support { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.pn-support.statut-ouverte { border-color: rgba(242, 193, 78, .45); }
+.pn-support-tete { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pn-support-tete b { flex: 1; min-width: 0; }
+.pn-support-tete small { color: var(--doux); }
+.pn-support-msg { padding: 8px 11px; border-radius: 10px; background: rgba(255, 255, 255, .04); }
+.pn-support-msg.equipe { background: rgba(127, 166, 255, .12); border-left: 3px solid var(--accent); }
+.pn-support-msg small { color: var(--doux); font-size: 11.5px; }
+.pn-support-msg p { margin: 3px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pn-support-reponse { display: flex; flex-direction: column; gap: 8px; }
+.pn-support-reponse textarea { width: 100%; padding: 9px 11px; border-radius: 10px; font: inherit; color: var(--texte); background: rgba(7, 11, 22, .5); border: 1px solid var(--bord); resize: vertical; }
+.pn-support-reponse .pn-actions { display: flex; gap: 8px; }
+
+/* le nombre de demandes de support à traiter, sur l'onglet Support */
+.pn-pastille { display: inline-grid; margin-left: 6px; min-width: 18px; height: 18px; font-size: 10.5px; vertical-align: middle; }

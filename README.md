@@ -1,6 +1,6 @@
-# Projet Launcher (nom temporaire)
+# SparnaCraft
 
-Launcher Minecraft pour le serveur modé Projet, écrit en Rust avec une interface [Slint](https://slint.dev).
+Launcher Minecraft pour le serveur modé SparnaCraft, écrit en Rust avec une interface [Slint](https://slint.dev).
 
 ## Origine et licence
 
@@ -10,7 +10,7 @@ Il est distribué sous la **Misty License 1.0** (voir [LICENSE.txt](LICENSE.txt)
 
 ## Modifications par rapport à l'original
 
-- Nom affiché remplacé par « Projet » ; logos Misty remplacés par un fond noir temporaire.
+- Nom affiché remplacé par « SparnaCraft » ; logos Misty remplacés par un nuage en pixels.
 - Mises à jour automatiques vers ce dépôt (`evandominique99-ux/Projet-Launcher`).
 - Plus aucun envoi vers les serveurs de Misty : télémétrie, signal de présence, compteur de joueurs, Discord Rich Presence et recherche de la cape « early player » sont désactivés.
 - La fonction « Amis » dépend du réseau Misty et ne fonctionne donc plus.

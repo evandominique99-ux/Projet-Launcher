@@ -33,7 +33,7 @@ pub const LEGACY_DATA_DIR: &str = r"C:\TEXT\";
 
 /// Chemin de l'exécutable en cours.
 pub fn app_exe() -> PathBuf {
-    std::env::current_exe().unwrap_or_else(|_| PathBuf::from("Misty.exe"))
+    std::env::current_exe().unwrap_or_else(|_| PathBuf::from(super::app_info::EXE))
 }
 
 /// Dossier de l'exécutable.

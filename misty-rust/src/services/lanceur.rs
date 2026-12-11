@@ -1,4 +1,4 @@
-//! Lanceur fixe : `<racine>\Misty.exe`, à côté des dossiers « Misty-<version> ».
+//! Lanceur fixe : `<racine>\SparnaCraft.exe`, à côté des dossiers « Misty-<version> ».
 //!
 //! Chaque version a son propre dossier, supprimé après une mise à jour : un raccourci (et surtout
 //! une épingle de la barre des tâches, dont Windows garde la cible en mémoire) qui vise
@@ -31,7 +31,7 @@ pub fn racine() -> Option<PathBuf> {
 
 /// Chemin du lanceur fixe (installation seulement, pas un exe de développement).
 pub fn chemin() -> Option<PathBuf> {
-    racine().map(|r| r.join("Misty.exe"))
+    racine().map(|r| r.join(super::app_info::EXE))
 }
 
 /// Ce que les raccourcis doivent viser : le lanceur s'il existe, sinon l'exe actuel.
@@ -54,7 +54,7 @@ fn plus_recente(dossier: &Path) -> Option<(String, PathBuf)> {
         .filter_map(|e| {
             let nom = e.file_name().to_string_lossy().to_string();
             let version = nom.strip_prefix(PREFIXE)?.to_string();
-            let exe = e.path().join("Misty.exe");
+            let exe = e.path().join(super::app_info::EXE);
             exe.is_file().then_some((version, exe))
         })
         .max_by(|a, b| update::comparer_versions(&a.0, &b.0))
@@ -97,7 +97,7 @@ pub fn installer(forcer: bool) {
         return;
     }
     // le nouveau à côté, puis il prend la place de l'ancien (qui peut être en train de se fermer)
-    let temporaire = racine.join("Misty.exe.new");
+    let temporaire = racine.join(format!("{}.new", super::app_info::EXE));
     let _ = std::fs::remove_file(&temporaire);
     if std::fs::hard_link(&exe, &temporaire).is_err() && std::fs::copy(&exe, &temporaire).is_err() {
         return;
@@ -163,7 +163,7 @@ pub fn marquer_fenetre(hwnd: isize) {
         // l'identifiant d'abord : sans lui, Windows ignore les propriétés de relance
         let _ = proprietes::ecrire(&magasin, &PKEY_AppUserModel_ID, AUMID);
         let _ = proprietes::ecrire(&magasin, &PKEY_AppUserModel_RelaunchCommand, &format!("\"{lanceur}\""));
-        let _ = proprietes::ecrire(&magasin, &PKEY_AppUserModel_RelaunchDisplayNameResource, "Mistly");
+        let _ = proprietes::ecrire(&magasin, &PKEY_AppUserModel_RelaunchDisplayNameResource, "SparnaCraft");
         let _ = proprietes::ecrire(&magasin, &PKEY_AppUserModel_RelaunchIconResource, &format!("{lanceur},0"));
     }
 }

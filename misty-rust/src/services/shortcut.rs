@@ -1,9 +1,9 @@
-//! Création / suppression du raccourci "Misty.lnk" (choisi dans les options) vers Misty : le
+//! Création / suppression du raccourci "SparnaCraft.lnk" (choisi dans les options) vers Misty : le
 //! lanceur fixe une fois installé (voir lanceur.rs), sinon l'exe courant.
 
 use std::path::Path;
 
-const NOM_RACCOURCI: &str = "Misty.lnk";
+const NOM_RACCOURCI: &str = "SparnaCraft.lnk";
 
 #[cfg(windows)]
 pub fn creer(dossier: &Path) -> anyhow::Result<()> {

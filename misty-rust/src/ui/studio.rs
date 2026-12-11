@@ -24,9 +24,11 @@ struct Modele {
     cape: Option<Arc<RgbaImage>>,
     fin: bool,
     elytres: bool,
+    /// les cosmétiques en 3D portés (chapeau, masque, objet de dos)
+    cosmetiques: Vec<skins::Modele3d>,
 }
 
-static MODELE: Mutex<Modele> = Mutex::new(Modele { skin: None, cape: None, fin: false, elytres: false });
+static MODELE: Mutex<Modele> = Mutex::new(Modele { skin: None, cape: None, fin: false, elytres: false, cosmetiques: Vec::new() });
 static OCCUPE: AtomicBool = AtomicBool::new(false);
 static DEMANDES: OnceLock<mpsc::Sender<(f32, f32, i32)>> = OnceLock::new();
 /// Partie du corps visible en chaque pixel de la dernière image (voir skins::rendre_live_parties).
@@ -80,14 +82,14 @@ pub fn installer(app: &Rc<App>) {
                 while let Ok(d) = rx.try_recv() {
                     demande = d;
                 }
-                let (skin, cape, fin, elytres) = {
+                let (skin, cape, fin, elytres, cosmetiques) = {
                     let m = MODELE.lock().unwrap();
-                    (m.skin.clone(), m.cape.clone(), m.fin, m.elytres)
+                    (m.skin.clone(), m.cape.clone(), m.fin, m.elytres, m.cosmetiques.clone())
                 };
                 let (yaw, pitch, anim) = demande;
                 let surbrillance = SURVOL.lock().map(|s| s.clone()).unwrap_or_default();
                 let rendu = skin.and_then(|skin| {
-                    skins::rendre_live_parties(&skin, cape.as_deref(), fin, elytres, Anim::depuis(anim), debut.elapsed().as_secs_f32(), yaw.to_radians(), pitch.to_radians(), &surbrillance)
+                    skins::rendre_live_parties(&skin, cape.as_deref(), fin, elytres, Anim::depuis(anim), debut.elapsed().as_secs_f32(), yaw.to_radians(), pitch.to_radians(), &surbrillance, &cosmetiques)
                 });
                 let Some((image, carte)) = rendu else {
                     OCCUPE.store(false, Ordering::SeqCst);
@@ -133,8 +135,8 @@ pub fn installer(app: &Rc<App>) {
     });
 }
 
-/// Change ce que porte le personnage (skin, bras fins, cape ou élytres).
-pub fn definir(png: &[u8], fin: bool, cape: Option<&[u8]>, elytres: bool) {
+/// Change ce que porte le personnage (skin, bras fins, cape ou élytres, cosmétiques en 3D).
+pub fn definir(png: &[u8], fin: bool, cape: Option<&[u8]>, elytres: bool, cosmetiques: Vec<skins::Modele3d>) {
     let skin = image::load_from_memory(png).ok().map(|i| Arc::new(i.to_rgba8()));
     let cape = cape.and_then(|c| image::load_from_memory(c).ok()).map(|i| Arc::new(i.to_rgba8()));
     let mut m = MODELE.lock().unwrap();
@@ -144,4 +146,5 @@ pub fn definir(png: &[u8], fin: bool, cape: Option<&[u8]>, elytres: bool) {
     m.cape = cape;
     m.fin = fin;
     m.elytres = elytres;
+    m.cosmetiques = cosmetiques;
 }

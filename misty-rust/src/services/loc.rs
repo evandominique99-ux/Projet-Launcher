@@ -7,7 +7,9 @@ use super::settings;
 use std::collections::HashMap;
 use std::sync::RwLock;
 
-const DEFAUT: &str = "en";
+/// Le launcher est en français uniquement (les autres fichiers de langue restent intégrés, mais ne
+/// sont plus proposés).
+const DEFAUT: &str = "fr";
 
 /// (code, contenu JSON) de chaque langue intégrée.
 const LANGUES: &[(&str, &str)] = &[
@@ -47,24 +49,15 @@ fn existe(code: &str) -> bool {
     LANGUES.iter().any(|(c, _)| *c == code)
 }
 
-/// À appeler une fois au démarrage : langue enregistrée, sinon l'anglais (la langue se change dans les options).
+/// À appeler une fois au démarrage : toujours le français.
 pub fn initialiser() {
-    let mut code = settings::get(settings::LANGUE);
-    if code.trim().is_empty() {
-        code = DEFAUT.to_string();
-    }
-    charger(&code);
+    settings::set(settings::LANGUE, DEFAUT);
+    charger(DEFAUT);
 }
 
-/// Change la langue. Langue inconnue : anglais.
+/// Change la langue. Langue inconnue : français.
 pub fn charger(code: &str) {
-    let code = if existe(code) {
-        code
-    } else if existe("en") {
-        "en"
-    } else {
-        DEFAUT
-    };
+    let code = if existe(code) { code } else { DEFAUT };
     let etat = Etat { code: code.to_string(), textes: lire(code), secours: lire(DEFAUT) };
     *ETAT.write().unwrap() = Some(etat);
 }

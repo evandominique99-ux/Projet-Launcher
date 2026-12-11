@@ -431,6 +431,8 @@ export component GlassInput inherits Rectangle {
     in property <bool> enabled: true;
     in property <TextHorizontalAlignment> align: left;
     in property <length> font-size: 13px;
+    /// `password` : les caractères sont masqués (mot de passe)
+    in property <InputType> input-type: InputType.text;
     out property <bool> has-focus: input.has-focus;
     callback edited(string);
     callback accepted(string);
@@ -467,6 +469,7 @@ export component GlassInput inherits Rectangle {
                 height: parent.height;
                 enabled: root.enabled;
                 single-line: true;
+                input-type: root.input-type;
                 vertical-alignment: center;
                 horizontal-alignment: root.align;
                 font-family: Theme.ui-font;

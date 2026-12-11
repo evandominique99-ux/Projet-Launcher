@@ -1,0 +1,373 @@
+// Menu du mode performance : il s'ouvre sous le bouton éclair de la barre du haut. Le mode s'allume
+// en haut ; chaque option se coche ; les applications à ne jamais fermer ; des conseils.
+// Ce que fait chaque option : src/services/perf.rs.
+
+import { Theme, Tr } from "theme.slint";
+import { AppState } from "state.slint";
+import { Icon, ToggleSwitch, GlassInput } from "widgets.slint";
+import { ScrollView } from "std-widgets.slint";
+
+/// Une option à cocher : la case, son nom et ce qu'elle fait.
+component CaseOption inherits Rectangle {
+    in property <string> titre;
+    in property <string> detail;
+    in property <string> icone;
+    in property <bool> coche;
+    in property <bool> actif: true;
+    callback basculer;
+
+    min-height: ligne.preferred-height;
+    border-radius: 10px;
+    background: zone.has-hover && root.actif ? Theme.panel-strong : transparent;
+    opacity: root.actif ? 1 : 0.5;
+    animate background { duration: Theme.fast; }
+    ligne := HorizontalLayout {
+        padding: 8px;
+        spacing: 12px;
+        // la case
+        VerticalLayout {
+            alignment: start;
+            padding-top: 2px;
+            Rectangle {
+                width: 20px;
+                height: 20px;
+                border-radius: 6px;
+                border-width: 1.5px;
+                border-color: root.coche ? Theme.toggle-on : Theme.glass-border;
+                background: root.coche ? Theme.toggle-on : Theme.glass-strong;
+                animate background, border-color { duration: 160ms; }
+                if root.coche: Icon {
+                    text: "\u{E73E}";
+                    font-size: 11px;
+                    color: white;
+                }
+            }
+        }
+        Icon {
+            width: 18px;
+            vertical-alignment: top;
+            text: root.icone;
+            font-size: 14px;
+            color: root.coche ? Theme.accent : Theme.text-muted;
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Text {
+                text: root.titre;
+                font-size: 13px;
+                font-weight: 700;
+                color: Theme.navy;
+                wrap: word-wrap;
+            }
+            Text {
+                text: root.detail;
+                font-size: 11px;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
+        }
+    }
+    zone := TouchArea {
+        enabled: root.actif;
+        mouse-cursor: pointer;
+        clicked => { root.basculer(); }
+    }
+}
+
+/// Une petite étiquette cliquable (une exception à retirer, une application à ajouter).
+component Pastille inherits Rectangle {
+    in property <string> texte;
+    in property <string> icone;
+    callback clicked;
+    height: 26px;
+    width: rangee.preferred-width;
+    border-radius: 13px;
+    background: zone.has-hover ? Theme.accent-soft : Theme.glass-strong;
+    border-width: 1px;
+    border-color: zone.has-hover ? Theme.accent.with-alpha(0.5) : Theme.glass-border;
+    rangee := HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 8px;
+        spacing: 6px;
+        Text {
+            text: root.texte;
+            font-size: 11px;
+            font-weight: 600;
+            color: Theme.navy;
+            vertical-alignment: center;
+        }
+        Icon {
+            text: root.icone;
+            font-size: 9px;
+            color: Theme.text-muted;
+        }
+    }
+    zone := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+/// Un conseil, avec son icône.
+component Conseil inherits HorizontalLayout {
+    in property <string> icone;
+    in property <string> texte;
+    in property <color> couleur: Theme.text-muted;
+    spacing: 10px;
+    Icon {
+        width: 18px;
+        vertical-alignment: top;
+        text: root.icone;
+        font-size: 13px;
+        color: Theme.accent;
+    }
+    Text {
+        horizontal-stretch: 1;
+        text: root.texte;
+        font-size: 12px;
+        color: root.couleur;
+        wrap: word-wrap;
+    }
+}
+
+export component MenuPerf inherits Rectangle {
+    in property <length> hauteur-max: 560px;
+    width: 410px;
+    height: min(contenu.preferred-height, root.hauteur-max);
+    border-radius: 14px;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.glass-border;
+    drop-shadow-blur: 28px;
+    drop-shadow-offset-y: 8px;
+    drop-shadow-color: Theme.shadow;
+    clip: true;
+    opacity: 0;
+    animate opacity { duration: 180ms; easing: ease-out; }
+    init => { self.opacity = 1; }
+    // un clic dans le menu ne le referme pas
+    TouchArea { }
+
+    ScrollView {
+        contenu := VerticalLayout {
+            padding: 16px;
+            spacing: 6px;
+            // ── en-tête : le mode, allumé ou éteint ──
+            HorizontalLayout {
+                spacing: 12px;
+                padding-bottom: 6px;
+                Rectangle {
+                    width: 36px;
+                    height: 36px;
+                    border-radius: 10px;
+                    background: AppState.perf-mode ? Theme.fill : Theme.accent-soft;
+                    Icon {
+                        text: "\u{E945}";
+                        font-size: 16px;
+                        color: AppState.perf-mode ? Theme.on-fill : Theme.accent;
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 2px;
+                    Text {
+                        text: Tr.t("Perf_Titre");
+                        font-size: 15px;
+                        font-weight: 800;
+                        color: Theme.navy;
+                    }
+                    Text {
+                        text: AppState.perf-mode ? Tr.t("Perf_Sous_Actif") : Tr.t("Perf_Sous_Inactif");
+                        font-size: 11px;
+                        color: Theme.text-muted;
+                        wrap: word-wrap;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    ToggleSwitch {
+                        checked: AppState.perf-mode;
+                        auto: false;
+                        toggled => { AppState.perf-toggled(); }
+                    }
+                }
+            }
+            Rectangle { height: 1px; background: Theme.line; }
+
+            // ── les options ──
+            CaseOption {
+                actif: AppState.perf-mode;
+                icone: "\u{E7E8}";
+                titre: Tr.t("Perf_Applis");
+                detail: Tr.t("Perf_Applis_Detail");
+                coche: AppState.perf-applis;
+                basculer => { AppState.perf-option("applis", !AppState.perf-applis); }
+            }
+            // les applications à ne jamais fermer
+            if AppState.perf-applis && AppState.perf-mode: VerticalLayout {
+                padding-left: 48px;
+                padding-right: 8px;
+                padding-bottom: 6px;
+                spacing: 8px;
+                Text {
+                    text: Tr.t("Perf_Exceptions");
+                    font-size: 11px;
+                    font-weight: 700;
+                    color: Theme.navy;
+                }
+                if AppState.perf-exceptions.length == 0: Text {
+                    text: Tr.t("Perf_Exceptions_Aucune");
+                    font-size: 11px;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                }
+                // une rangée par exception : on la retire d'un clic
+                for nom in AppState.perf-exceptions: HorizontalLayout {
+                    alignment: start;
+                    Pastille {
+                        texte: nom;
+                        icone: "\u{E711}";
+                        clicked => { AppState.perf-exception(nom, false); }
+                    }
+                }
+                if AppState.perf-ouvertes.length > 0: Text {
+                    text: Tr.t("Perf_Exceptions_Ouvertes");
+                    font-size: 11px;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                }
+                for nom in AppState.perf-ouvertes: HorizontalLayout {
+                    alignment: start;
+                    Pastille {
+                        texte: nom;
+                        icone: "\u{E710}";
+                        clicked => { AppState.perf-exception(nom, true); }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    saisie := GlassInput {
+                        height: 34px;
+                        font-size: 12px;
+                        placeholder: Tr.t("Perf_Exceptions_Saisie");
+                        accepted(t) => {
+                            AppState.perf-exception(t, true);
+                            self.text = "";
+                        }
+                    }
+                    Rectangle {
+                        width: 34px;
+                        height: 34px;
+                        border-radius: 8px;
+                        background: plus.has-hover ? Theme.fill : Theme.glass-strong;
+                        border-width: 1px;
+                        border-color: Theme.glass-border;
+                        Icon {
+                            text: "\u{E710}";
+                            font-size: 12px;
+                            color: plus.has-hover ? Theme.on-fill : Theme.navy;
+                        }
+                        plus := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                AppState.perf-exception(saisie.text, true);
+                                saisie.text = "";
+                            }
+                        }
+                    }
+                }
+            }
+            CaseOption {
+                actif: AppState.perf-mode;
+                icone: "\u{E7F4}";
+                titre: Tr.t("Perf_Graphismes");
+                detail: Tr.t("Perf_Graphismes_Detail");
+                coche: AppState.perf-graphismes;
+                basculer => { AppState.perf-option("graphismes", !AppState.perf-graphismes); }
+            }
+            CaseOption {
+                actif: AppState.perf-mode;
+                icone: "\u{E950}";
+                titre: Tr.t("Perf_Processeur");
+                detail: Tr.t("Perf_Processeur_Detail");
+                coche: AppState.perf-processeur;
+                basculer => { AppState.perf-option("processeur", !AppState.perf-processeur); }
+            }
+            CaseOption {
+                actif: AppState.perf-mode;
+                icone: "\u{E7C4}";
+                titre: Tr.t("Perf_Bureaux");
+                detail: Tr.t("Perf_Bureaux_Detail");
+                coche: AppState.perf-bureaux;
+                basculer => { AppState.perf-option("bureaux", !AppState.perf-bureaux); }
+            }
+            CaseOption {
+                actif: AppState.perf-mode;
+                icone: "\u{E740}";
+                titre: Tr.t("Perf_PleinEcran");
+                detail: Tr.t("Perf_PleinEcran_Detail");
+                coche: AppState.perf-plein-ecran;
+                basculer => { AppState.perf-option("pleinecran", !AppState.perf-plein-ecran); }
+            }
+            CaseOption {
+                actif: AppState.perf-mode;
+                icone: "\u{E7B3}";
+                titre: Tr.t("Perf_VSync");
+                detail: Tr.t("Perf_VSync_Detail");
+                coche: AppState.perf-vsync;
+                basculer => { AppState.perf-option("vsync", !AppState.perf-vsync); }
+            }
+            CaseOption {
+                actif: AppState.perf-mode;
+                icone: "\u{E8BB}";
+                titre: Tr.t("Perf_Fermer");
+                detail: Tr.t("Perf_Fermer_Detail");
+                coche: AppState.perf-fermer;
+                basculer => { AppState.perf-option("fermer", !AppState.perf-fermer); }
+            }
+
+            // ── les conseils ──
+            Rectangle { height: 1px; background: Theme.line; }
+            VerticalLayout {
+                padding-top: 8px;
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 8px;
+                Text {
+                    text: Tr.t("Perf_Conseils");
+                    font-size: 12px;
+                    font-weight: 800;
+                    color: Theme.navy;
+                }
+                // sur batterie en ce moment : le conseil le plus utile, en premier et en couleur
+                if AppState.perf-secteur == 2: Conseil {
+                    icone: "\u{E850}";
+                    texte: Tr.t("Perf_Conseil_Batterie");
+                    couleur: Theme.danger;
+                }
+                if AppState.perf-secteur != 2: Conseil {
+                    icone: "\u{E7E8}";
+                    texte: Tr.t("Perf_Conseil_Secteur");
+                }
+                Conseil {
+                    icone: "\u{E74A}";
+                    texte: Tr.t("Perf_Conseil_Surelever");
+                }
+                Conseil {
+                    icone: "\u{E713}";
+                    texte: Tr.t("Perf_Conseil_Pilotes");
+                }
+                Conseil {
+                    icone: "\u{E950}";
+                    texte: Tr.t("Perf_Conseil_Ram");
+                }
+                Conseil {
+                    icone: "\u{E946}";
+                    texte: Tr.t("Perf_Conseil_Overclock");
+                }
+            }
+        }
+    }
+}

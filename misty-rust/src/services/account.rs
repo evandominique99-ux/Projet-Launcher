@@ -110,8 +110,15 @@ fn compte_actif() -> Option<Cache> {
     f.comptes.iter().find(|c| c.uuid == f.actif).or_else(|| f.comptes.first()).cloned()
 }
 
-/// Tous les comptes Microsoft connus.
+/// La connexion Microsoft est désactivée dans ce launcher : les joueurs utilisent un compte
+/// serveur (services::compte_serveur) ou un pseudo hors ligne. Le code reste pour plus tard.
+pub const MICROSOFT_ACTIF: bool = false;
+
+/// Tous les comptes Microsoft connus (aucun : connexion Microsoft désactivée).
 pub fn comptes() -> Vec<CompteInfo> {
+    if !MICROSOFT_ACTIF {
+        return Vec::new();
+    }
     let f = lire_fichier();
     let actif = f.comptes.iter().find(|c| c.uuid == f.actif).or_else(|| f.comptes.first()).map(|c| c.uuid.clone()).unwrap_or_default();
     f.comptes.iter().map(|c| CompteInfo { pseudo: c.pseudo.clone(), uuid: c.uuid.clone(), actif: c.uuid == actif }).collect()
@@ -129,6 +136,9 @@ pub async fn activer(uuid: &str) -> anyhow::Result<Session> {
 
 /// Ajoute un autre compte : ouvre toujours la fenêtre de connexion.
 pub async fn ajouter() -> anyhow::Result<Session> {
+    if !MICROSOFT_ACTIF {
+        anyhow::bail!(loc::t("Compte_MicrosoftDesactive"));
+    }
     let session = connexion_interactive().await?;
     *SESSION.write().unwrap() = Some(session.clone());
     settings::set(settings::PREMIUM, "True");
@@ -159,6 +169,9 @@ pub fn dossier_webview() -> std::path::PathBuf {
 
 /// Connexion : session en cache si elle est encore valide, sinon renouvellement, sinon fenêtre de connexion.
 pub async fn connecter() -> anyhow::Result<Session> {
+    if !MICROSOFT_ACTIF {
+        anyhow::bail!(loc::t("Compte_MicrosoftDesactive"));
+    }
     let maintenant = chrono::Utc::now().timestamp();
     let cache = compte_actif();
 

@@ -28,6 +28,14 @@ fn pack(app: &App, i: i32) -> Option<PackInfo> {
 
 pub fn installer(app: &Rc<App>) {
     let st = s(app);
+    // Shaders du jeu rapide : Iris et Sodium sont installés (ou retirés) au prochain lancement
+    st.set_shaders(crate::services::shaders::actifs());
+    st.on_shaders_toggled(|actif| crate::services::settings::set_bool(crate::services::settings::SHADERS, actif));
+    st.on_shaders_folder(|| {
+        let dossier = crate::services::shaders::dossier_shaderpacks();
+        let _ = std::fs::create_dir_all(&dossier);
+        system_info::ouvrir_dossier(&dossier);
+    });
     let a = app.clone();
     st.on_new_pack(move || {
         let a = a.clone();

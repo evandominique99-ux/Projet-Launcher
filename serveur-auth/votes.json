@@ -1,0 +1,224 @@
+{
+  "_aide_distributeur": "L'ATM du site : un porte-monnaie de crédits. « commande » est lancée par RCON au retrait ({pseudo}, {montant}) — à adapter au plugin d'économie (EssentialsX : eco give). bonusJour : crédits offerts par jour ; creditsParPoint : crédits pour 1 point de vote.",
+  "distributeur": {
+    "actif": true,
+    "monnaie": "crédits",
+    "commande": "eco give {pseudo} {montant}",
+    "bonusJour": 100,
+    "creditsParPoint": 10,
+    "retraitMin": 10,
+    "retraitMax": 10000
+  },
+  "_aide": "Sites de vote du serveur : remplace les adresses par la page de vote de SparnaCraft sur chaque site (voir LISEZMOI.md, section Votes). verification : facultatif, l'adresse de l'API du site qui dit si cette IP (ou ce pseudo) a voté ; {ip} et {pseudo} sont remplacés. contient : le texte que la réponse doit contenir quand le vote est bon.",
+  "sites": [
+    {
+      "id": "site-1",
+      "nom": "Site de vote n°1",
+      "url": "https://exemple.fr/serveur/sparnacraft/vote",
+      "delaiHeures": 3,
+      "points": 1,
+      "verification": null
+    },
+    {
+      "id": "site-2",
+      "nom": "Site de vote n°2",
+      "url": "https://exemple.org/vote/sparnacraft",
+      "delaiHeures": 24,
+      "points": 2,
+      "verification": null
+    }
+  ],
+  "_aide_recompenses": "Commandes lancées sur le serveur Minecraft (par RCON) à chaque vote validé ; {pseudo} est le joueur, {points} les points gagnés. Sans RCON configuré, les points sont seulement comptés.",
+  "commandes": [
+    "say {pseudo} a voté pour SparnaCraft, merci !",
+    "give {pseudo} minecraft:diamond 1"
+  ],
+  "_aide_paliers": "Paliers du mois : en atteignant ce nombre de votes dans le mois, le joueur récupère la récompense sur le site (une fois par mois ; tout repart de zéro le 1er). tours : la clé du palier, en tours de loterie (Boutique). points : points de vote en plus. cosmetique : un cosmétique à débloquer (id du catalogue) ; s'il l'a déjà, il gagne pointsSiDeja points à la place. commandes : par RCON, données dès qu'il est en jeu. recompense : le texte affiché. styles : des styles précis (« <cosmétique>--<style> ») ; familles : une famille de styles pour tous les cosmétiques (« neon »). Ils restent à vie.",
+  "paliers": [
+    {
+      "nom": "Clé de bronze",
+      "votes": 10,
+      "tours": 1,
+      "points": 5,
+      "recompense": "Clé de bronze : 1 tour de loterie, 5 points",
+      "commandes": [
+        "give {pseudo} minecraft:iron_ingot 16"
+      ]
+    },
+    {
+      "nom": "Clé d'argent",
+      "votes": 20,
+      "tours": 2,
+      "points": 10,
+      "cosmetique": "nether",
+      "pointsSiDeja": 30,
+      "recompense": "Clé d'argent : 2 tours, la cape légendaire Nether et 10 points"
+    },
+    {
+      "nom": "Clé d'or",
+      "votes": 30,
+      "tours": 3,
+      "points": 15,
+      "cosmetique": "aurore-ailes",
+      "pointsSiDeja": 40,
+      "recompense": "Clé d'or : 3 tours, les ailes légendaires Aurore et 15 points"
+    },
+    {
+      "nom": "Clé de diamant",
+      "votes": 40,
+      "tours": 5,
+      "points": 20,
+      "recompense": "Clé de diamant : 5 tours, 20 jetons, le Parapluie de la victoire et le style Néon pour tous tes cosmétiques",
+      "commandes": [
+        "give {pseudo} minecraft:diamond 2"
+      ],
+      "cosmetique": "parapluie-planeur",
+      "pointsSiDeja": 40,
+      "familles": [
+        "neon"
+      ]
+    },
+    {
+      "nom": "Clé d'émeraude",
+      "votes": 45,
+      "tours": 7,
+      "points": 20,
+      "recompense": "Clé d'émeraude : 7 tours et 20 points"
+    },
+    {
+      "nom": "Clé légendaire",
+      "votes": 50,
+      "tours": 10,
+      "points": 30,
+      "cosmetique": "aureole",
+      "pointsSiDeja": 50,
+      "recompense": "Clé légendaire : 10 tours, l'Auréole et 30 points",
+      "commandes": [
+        "give {pseudo} minecraft:diamond 3"
+      ]
+    },
+    {
+      "nom": "Clé du fidèle 55",
+      "votes": 55,
+      "tours": 10,
+      "points": 10,
+      "recompense": "10 tours, 10 jetons et deux styles rares : Niveau 3 (super guerrier) et Or (chevalier noir)",
+      "styles": [
+        "super-guerrier--niveau-3",
+        "chevalier-noir--or"
+      ]
+    },
+    {
+      "nom": "Clé du fidèle 60",
+      "votes": 60,
+      "tours": 10,
+      "points": 10,
+      "recompense": "10 tours, 10 jetons et deux styles rares : Araignée de fer et Prince violet",
+      "styles": [
+        "heros-araignee--fer",
+        "clown-fou--violet"
+      ]
+    },
+    {
+      "nom": "Clé du fidèle 65",
+      "votes": 65,
+      "tours": 10,
+      "points": 10,
+      "recompense": "10 tours, 10 jetons et deux styles rares : Empereur doré et Lame violette",
+      "styles": [
+        "seigneur-sombre--dore",
+        "sabre-lumiere--violet"
+      ]
+    },
+    {
+      "nom": "Clé du fidèle 70",
+      "votes": 70,
+      "tours": 10,
+      "points": 10,
+      "recompense": "10 tours, 10 jetons et le style Arc-en-ciel du chevalier noir",
+      "styles": [
+        "chevalier-noir--arc-en-ciel"
+      ]
+    },
+    {
+      "nom": "Clé du fidèle 75",
+      "votes": 75,
+      "tours": 10,
+      "points": 10,
+      "recompense": "10 tours, 10 jetons et le style le plus rare : Instinct ultime",
+      "styles": [
+        "super-guerrier--instinct"
+      ]
+    },
+    {
+      "nom": "Clé du fidèle 80",
+      "votes": 80,
+      "tours": 10,
+      "points": 10,
+      "recompense": "10 tours de loterie, 10 points et le style Brasier pour toutes les pièces de l'atelier mécanique",
+      "familles": [
+        "brasier"
+      ]
+    },
+    {
+      "nom": "Clé du fidèle 85",
+      "votes": 85,
+      "tours": 10,
+      "points": 10,
+      "recompense": "10 tours de loterie, 10 points et l'Arc-en-ciel de la montgolfière et du moulin",
+      "styles": [
+        "montgolfiere--arc-en-ciel",
+        "moulin-dos--arc-en-ciel"
+      ]
+    },
+    {
+      "nom": "Clé du fidèle 90",
+      "votes": 90,
+      "tours": 10,
+      "points": 10,
+      "recompense": "10 tours de loterie et 10 points"
+    },
+    {
+      "nom": "Clé du fidèle 95",
+      "votes": 95,
+      "tours": 10,
+      "points": 10,
+      "recompense": "10 tours de loterie et 10 points"
+    },
+    {
+      "nom": "Clé du fidèle 100",
+      "votes": 100,
+      "tours": 10,
+      "points": 10,
+      "recompense": "10 tours de loterie et 10 points"
+    }
+  ],
+  "_aide_boutique": "Ce que les points de vote permettent d'obtenir en jeu, depuis le site : les commandes partent par RCON (la boutique reste fermée sans RCON).",
+  "boutique": [
+    {
+      "id": "cle",
+      "nom": "Clé de coffre de vote",
+      "prix": 3,
+      "commandes": [
+        "give {pseudo} minecraft:tripwire_hook 1"
+      ]
+    },
+    {
+      "id": "kit",
+      "nom": "Kit de départ",
+      "prix": 5,
+      "commandes": [
+        "give {pseudo} minecraft:iron_pickaxe 1",
+        "give {pseudo} minecraft:bread 16"
+      ]
+    },
+    {
+      "id": "titre",
+      "nom": "Titre « Fidèle » dans le chat",
+      "prix": 15,
+      "commandes": [
+        "lp user {pseudo} meta setprefix 10 \"[Fidèle] \""
+      ]
+    }
+  ]
+}

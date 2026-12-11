@@ -277,8 +277,8 @@ pub async fn installer(release: &ReleaseInfo, avancement: impl Fn(Etape) + Send 
         .await??;
     }
     let _ = fs::remove_file(&zip);
-    if !nouveau_dossier.join("Misty.exe").exists() {
-        anyhow::bail!("Misty.exe absent de l'archive (Misty-{})", release.version);
+    if !nouveau_dossier.join(app_info::EXE).exists() {
+        anyhow::bail!("{} absent de l'archive (Misty-{})", app_info::EXE, release.version);
     }
 
     settings::set(settings::SUPPR, &racine.join(format!("Misty-{}", app_info::VERSION)).to_string_lossy());
@@ -288,7 +288,7 @@ pub async fn installer(release: &ReleaseInfo, avancement: impl Fn(Etape) + Send 
     }
 
     avancement(Etape::Lancement);
-    std::process::Command::new(nouveau_dossier.join("Misty.exe")).current_dir(&nouveau_dossier).spawn()?;
+    std::process::Command::new(nouveau_dossier.join(app_info::EXE)).current_dir(&nouveau_dossier).spawn()?;
     Ok(())
 }
 

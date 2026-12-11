@@ -2,12 +2,12 @@
 ; Ne pas compiler à la main : lancer installer\build.ps1, qui compile l'app puis appelle ISCC avec la bonne version.
 ;
 ; Structure installée (compatible avec la mise à jour automatique, voir misty-rust\src\services\update.rs) :
-;   %LOCALAPPDATA%\Programs\Misty\Misty-<version>\Misty.exe
-;   %LOCALAPPDATA%\Programs\Misty\Misty.exe : lanceur fixe (le même exe), visé par les raccourcis. Son chemin
+;   %LOCALAPPDATA%\Programs\Misty\Misty-<version>\SparnaCraft.exe
+;   %LOCALAPPDATA%\Programs\Misty\SparnaCraft.exe : lanceur fixe (le même exe), visé par les raccourcis. Son chemin
 ;   ne change jamais, contrairement au dossier de la version : une épingle de la barre des tâches survit
 ;   aux mises à jour. Il démarre la version la plus récente (misty-rust\src\services\lanceur.rs).
 ; Pas de droits administrateur nécessaires. Les données (versions, mondes, profils) restent dans %LOCALAPPDATA%\Misty.
-; Plus besoin de .NET : Misty.exe contient tout.
+; Plus besoin de .NET : SparnaCraft.exe contient tout.
 
 #ifndef Version
   #error "Version manquante : lancer installer\build.ps1"
@@ -29,11 +29,11 @@
 [Setup]
 ; Ne jamais changer cet ID : c'est lui qui relie les versions entre elles (et update.rs : CLE_DESINSTALLATION)
 AppId={{8F4C2A61-3B7E-4D19-9A55-6C1E0F2B7D43}
-AppName=Projet
+AppName=SparnaCraft
 AppVersion={#Version}
-AppVerName=Mistly Launcher {#Version}
+AppVerName=SparnaCraft {#Version}
 AppPublisher=xTheoxreborn
-AppPublisherURL=https://github.com/Misty-MC/Misty-Launcher
+AppPublisherURL=https://github.com/evandominique99-ux/Projet-Launcher
 AppSupportURL=https://github.com/Misty-MC/Misty-Launcher/issues
 AppUpdatesURL=https://github.com/Misty-MC/Misty-Launcher/releases
 VersionInfoVersion={#NumVersion}
@@ -45,10 +45,10 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 OutputDir={#Sortie}
-OutputBaseFilename=Projet-Setup-{#Version}
+OutputBaseFilename=SparnaCraft-Setup-{#Version}
 SetupIconFile=..\misty-rust\assets\icone.ico
-UninstallDisplayIcon={app}\{#Dossier}\Misty.exe
-UninstallDisplayName=Mistly
+UninstallDisplayIcon={app}\{#Dossier}\SparnaCraft.exe
+UninstallDisplayName=SparnaCraft
 UninstallFilesDir={app}\uninstall
 LicenseFile=..\LICENSE.txt
 Compression=lzma2/ultra64
@@ -62,10 +62,10 @@ Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
-fr.SupprimerDonnees=Supprimer aussi les données de Mistly (versions de Minecraft, profils, mondes, packs de textures) ?%n%nChoisis « Non » pour les garder en cas de réinstallation.
-fr.Lancer=Lancer Mistly
-en.SupprimerDonnees=Also delete Mistly's data (Minecraft versions, profiles, worlds, texture packs)?%n%nChoose "No" to keep them for a later reinstall.
-en.Lancer=Launch Mistly
+fr.SupprimerDonnees=Supprimer aussi les données de SparnaCraft (versions de Minecraft, profils, mondes, packs de textures) ?%n%nChoisis « Non » pour les garder en cas de réinstallation.
+fr.Lancer=Lancer SparnaCraft
+en.SupprimerDonnees=Also delete SparnaCraft's data (Minecraft versions, profiles, worlds, texture packs)?%n%nChoose "No" to keep them for a later reinstall.
+en.Lancer=Launch SparnaCraft
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
@@ -76,15 +76,15 @@ Type: filesandordirs; Name: "{app}\Misty-*"
 
 [Files]
 Source: "{#Source}\*"; DestDir: "{app}\{#Dossier}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#Source}\Misty.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Source}\SparnaCraft.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 ; AppUserModelID : le même que Misty (lanceur.rs : AUMID), pour un seul bouton dans la barre des tâches
-Name: "{autoprograms}\Misty"; Filename: "{app}\Misty.exe"; WorkingDir: "{app}"; AppUserModelID: "MistyMC.Misty"
-Name: "{autodesktop}\Misty"; Filename: "{app}\Misty.exe"; WorkingDir: "{app}"; AppUserModelID: "MistyMC.Misty"; Tasks: desktopicon
+Name: "{autoprograms}\SparnaCraft"; Filename: "{app}\SparnaCraft.exe"; WorkingDir: "{app}"; AppUserModelID: "MistyMC.Misty"
+Name: "{autodesktop}\SparnaCraft"; Filename: "{app}\SparnaCraft.exe"; WorkingDir: "{app}"; AppUserModelID: "MistyMC.Misty"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#Dossier}\Misty.exe"; Description: "{cm:Lancer}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#Dossier}\SparnaCraft.exe"; Description: "{cm:Lancer}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 ; Les mises à jour automatiques créent des dossiers Misty-<version> inconnus de l'installateur

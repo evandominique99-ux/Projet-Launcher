@@ -3,7 +3,7 @@
 
 import { Theme, Tr, Assets } from "theme.slint";
 import { PacksState, PackCard } from "state.slint";
-import { Icon, PixelLabel, BodyText, TuilePage, EnTetePage, SectionTitle, OutlinedText, GlassCard, Thumb, Badge, IconButton, MButton, GlassInput, GlassCombo, Etiquette } from "widgets.slint";
+import { Icon, PixelLabel, BodyText, TuilePage, EnTetePage, SectionTitle, OutlinedText, GlassCard, Thumb, Badge, IconButton, MButton, GlassInput, GlassCombo, Etiquette, ToggleSwitch } from "widgets.slint";
 import { ContentBrowser } from "browser.slint";
 import { ScrollView } from "std-widgets.slint";
 
@@ -432,6 +432,70 @@ export component PacksPage inherits Rectangle {
             Rectangle {
                 height: 1px;
                 background: Theme.line;
+            }
+            // ── Shaders : Iris + Sodium dans le jeu rapide ──
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                padding-top: 14px;
+                Rectangle {
+                    height: bande-shaders.preferred-height;
+                    border-radius: 8px;
+                    background: PacksState.shaders ? Theme.accent-soft : Theme.glass;
+                    border-width: 1px;
+                    border-color: PacksState.shaders ? Theme.accent.with-alpha(0.45) : Theme.glass-border;
+                    animate background, border-color { duration: Theme.normal; }
+                    bande-shaders := HorizontalLayout {
+                        padding: 14px;
+                        spacing: 14px;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 36px;
+                                height: 36px;
+                                border-radius: 8px;
+                                background: Theme.accent.with-alpha(0.18);
+                                Icon {
+                                    text: "\u{E706}";
+                                    font-size: 16px;
+                                    color: Theme.accent;
+                                }
+                            }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 2px;
+                            Text {
+                                text: Tr.t("Shaders_Titre");
+                                font-size: 15px;
+                                font-weight: 700;
+                                color: Theme.navy;
+                            }
+                            Text {
+                                text: PacksState.shaders ? Tr.t("Shaders_Actifs_Texte") : Tr.t("Shaders_Texte");
+                                font-size: 12px;
+                                color: Theme.text-muted;
+                                wrap: word-wrap;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            MButton {
+                                icon: "\u{E8B7}";
+                                text: Tr.t("Shaders_Dossier");
+                                clicked => { PacksState.shaders-folder(); }
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            ToggleSwitch {
+                                checked <=> PacksState.shaders;
+                                toggled(v) => { PacksState.shaders-toggled(v); }
+                            }
+                        }
+                    }
+                }
             }
             Rectangle {
                 vertical-stretch: 1;

@@ -1,26 +1,28 @@
-// Premier lancement : l'écran partagé en deux. À gauche Premium (se connecter avec un compte
-// Microsoft), à droite Hors ligne (juste un pseudo). Le côté survolé s'élargit un peu.
-// Le choix est gardé dans data.txt (modecompte) ; on peut changer ensuite depuis le compte.
+// Écran d'entrée, à chaque lancement : posé sur le paysage du launcher (brume ou nuit), le logo
+// et deux cartes en verre. À gauche Multijoueur (compte serveur : mot de passe, ou Google,
+// Discord, Microsoft), à droite Solo (un pseudo, hors ligne). La carte survolée se soulève un
+// peu. On y revient depuis la tuile du compte, en bas de la fenêtre.
 
-import { Theme, Tr, Assets } from "theme.slint";
+import { Theme, Tr } from "theme.slint";
 import { AppState } from "state.slint";
 import { Icon, PixelLabel, OutlinedText, GlassInput } from "widgets.slint";
+import { Paysage } from "scene.slint";
 
 /// Une ligne d'avantage : une coche et le texte.
 component Avantage inherits HorizontalLayout {
     in property <string> text;
     in property <color> couleur;
-    spacing: 12px;
+    spacing: 10px;
     VerticalLayout {
         alignment: center;
         Rectangle {
-            width: 22px;
-            height: 22px;
-            border-radius: 11px;
-            background: root.couleur.with-alpha(0.22);
+            width: 20px;
+            height: 20px;
+            border-radius: 10px;
+            background: root.couleur.with-alpha(0.18);
             Icon {
                 text: "\u{E73E}";
-                font-size: 11px;
+                font-size: 10px;
                 color: root.couleur;
             }
         }
@@ -28,52 +30,81 @@ component Avantage inherits HorizontalLayout {
     Text {
         horizontal-stretch: 1;
         text: root.text;
-        font-size: 15px;
-        color: #FFFFFFE6;
+        font-size: 13.5px;
+        color: Theme.text-muted;
         vertical-alignment: center;
         wrap: word-wrap;
     }
 }
 
-/// Gros bouton plein (le choix de chaque moitié).
-component GrosBouton inherits Rectangle {
+/// Bouton de l'écran d'entrée : plein (action principale) ou en contour.
+component Bouton inherits Rectangle {
     in property <string> text;
-    in property <color> fond;
-    in property <color> encre;
+    in property <color> fond: Theme.fill;
+    in property <color> encre: Theme.on-fill;
     in property <bool> enabled: true;
-    /// logo Microsoft (quatre carrés) devant le texte
-    in property <bool> microsoft;
+    in property <bool> contour;
     callback clicked;
-    height: 54px;
-    border-radius: 14px;
-    background: !root.enabled ? root.fond.with-alpha(0.4) : zone.pressed ? root.fond.darker(0.1) : zone.has-hover ? root.fond.brighter(0.08) : root.fond;
-    drop-shadow-blur: zone.has-hover && root.enabled ? 22px : 10px;
-    drop-shadow-offset-y: 6px;
-    drop-shadow-color: #00000059;
+    height: 46px;
+    border-radius: Theme.radius-m;
+    background: root.contour ? (zone.has-hover && root.enabled ? Theme.glass-hover : transparent)
+        : !root.enabled ? root.fond.with-alpha(0.4) : zone.pressed ? root.fond.darker(0.1) : zone.has-hover ? root.fond.brighter(0.08) : root.fond;
+    border-width: root.contour ? 1px : 0px;
+    border-color: zone.has-hover && root.enabled ? Theme.accent : Theme.glass-border;
+    drop-shadow-blur: root.contour || !root.enabled ? 0px : zone.has-hover ? 18px : 6px;
+    drop-shadow-offset-y: root.contour || !root.enabled ? 0px : 4px;
+    drop-shadow-color: root.contour || !root.enabled ? transparent : root.fond.with-alpha(0.35);
+    opacity: root.enabled || !root.contour ? 1 : 0.5;
     transform-scale: zone.pressed && root.enabled ? 0.98 : 1;
-    animate background, drop-shadow-blur { duration: Theme.fast; }
+    animate background, drop-shadow-blur, border-color { duration: Theme.fast; }
     animate transform-scale { duration: 120ms; easing: ease-out; }
+    Text {
+        text: root.text;
+        font-size: 14.5px;
+        font-weight: 700;
+        color: root.contour ? Theme.text : root.encre;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    zone := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+/// Bouton « Google », « Discord », « Microsoft » : le logo et le nom.
+component BoutonFournisseur inherits Rectangle {
+    in property <string> id;
+    in property <bool> enabled: true;
+    callback clicked;
+    height: 42px;
+    border-radius: Theme.radius-m;
+    background: zone.has-hover && root.enabled ? Theme.glass-hover : Theme.glass;
+    border-width: 1px;
+    border-color: zone.has-hover && root.enabled ? Theme.accent : Theme.glass-border;
+    opacity: root.enabled ? 1 : 0.5;
+    animate background, border-color { duration: Theme.fast; }
     HorizontalLayout {
         alignment: center;
-        spacing: 12px;
-        if root.microsoft: VerticalLayout {
+        spacing: 8px;
+        VerticalLayout {
             alignment: center;
-            Rectangle {
+            Image {
                 width: 18px;
                 height: 18px;
-                Rectangle { x: 0; y: 0; width: 8.5px; height: 8.5px; background: #F25022; }
-                Rectangle { x: 9.5px; y: 0; width: 8.5px; height: 8.5px; background: #7FBA00; }
-                Rectangle { x: 0; y: 9.5px; width: 8.5px; height: 8.5px; background: #00A4EF; }
-                Rectangle { x: 9.5px; y: 9.5px; width: 8.5px; height: 8.5px; background: #FFB900; }
+                source: root.id == "google" ? @image-url("../assets/oauth/google.svg")
+                    : root.id == "discord" ? @image-url("../assets/oauth/discord.svg")
+                    : @image-url("../assets/oauth/microsoft.svg");
             }
         }
         Text {
-            text: root.text;
-            font-size: 16px;
-            font-weight: 700;
-            color: root.encre;
+            text: root.id == "google" ? "Google" : root.id == "discord" ? "Discord" : root.id == "microsoft" ? "Microsoft" : root.id;
+            font-size: 13.5px;
+            font-weight: 600;
+            color: Theme.text;
             vertical-alignment: center;
-            overflow: elide;
         }
     }
     zone := TouchArea {
@@ -83,73 +114,84 @@ component GrosBouton inherits Rectangle {
     }
 }
 
-/// Une moitié : son fond, son icône, son titre, ses avantages, et son action en bas.
-component Moitie inherits Rectangle {
-    in property <brush> fond;
+/// Une carte en verre : liseré de couleur en haut, icône et titre, avantages, puis ses actions.
+component Carte inherits Rectangle {
     in property <color> accent;
     in property <string> icon;
     in property <string> sur-titre;
     in property <string> titre;
     in property <[string]> avantages;
+    /// les avantages prennent de la place : cachés quand le formulaire est long
+    in property <bool> compacte;
     out property <bool> survol: zone.has-hover;
-    background: root.fond;
+    border-radius: Theme.radius-xl;
+    background: Theme.glass-strong;
+    border-width: 1px;
+    border-color: root.survol ? root.accent.with-alpha(0.55) : Theme.glass-border;
+    drop-shadow-blur: root.survol ? 44px : 28px;
+    drop-shadow-offset-y: root.survol ? 18px : 12px;
+    drop-shadow-color: Theme.shadow;
     clip: true;
+    animate border-color, drop-shadow-blur, drop-shadow-offset-y { duration: 300ms; easing: ease-out; }
     zone := TouchArea { }
-    // halo de l'accent, qui grandit au survol
+    // lueur de l'accent en haut de la carte, plus forte au survol
     Rectangle {
-        property <length> r: root.survol ? 520px : 420px;
+        property <length> r: root.width * 0.9;
         x: (parent.width - self.r * 2) / 2;
-        y: parent.height * 0.32 - self.r;
+        y: -self.r * 1.25;
         width: self.r * 2;
         height: self.r * 2;
         border-radius: self.r;
-        background: @radial-gradient(circle, root.accent.with-alpha(0.32) 0%, root.accent.with-alpha(0) 65%);
-        animate r { duration: 420ms; easing: ease-out; }
+        background: @radial-gradient(circle, root.accent.with-alpha(root.survol ? 0.30 : 0.18) 0%, root.accent.with-alpha(0) 70%);
+    }
+    // liseré
+    Rectangle {
+        y: 0;
+        height: 3px;
+        background: @linear-gradient(90deg, root.accent.with-alpha(0) 0%, root.accent 50%, root.accent.with-alpha(0) 100%);
     }
     VerticalLayout {
-        x: (parent.width - self.width) / 2;
-        width: min(380px, parent.width - 64px);
-        alignment: center;
+        padding: 28px;
+        padding-top: 26px;
         spacing: 0px;
-        Rectangle {
-            height: 88px;
+        alignment: center;
+        HorizontalLayout {
+            spacing: 14px;
+            padding-bottom: 18px;
             Rectangle {
-                width: 76px;
-                height: 76px;
-                y: 0;
-                border-radius: 22px;
-                background: root.accent.with-alpha(0.22);
+                width: 52px;
+                height: 52px;
+                border-radius: 16px;
+                background: root.accent.with-alpha(0.16);
                 border-width: 1px;
-                border-color: root.accent.with-alpha(0.55);
+                border-color: root.accent.with-alpha(0.45);
                 Icon {
                     text: root.icon;
-                    font-size: 32px;
-                    color: white;
+                    font-size: 22px;
+                    color: root.accent;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 4px;
+                PixelLabel {
+                    text: root.sur-titre;
+                    font-size: 11.5px;
+                    color: root.accent;
+                }
+                OutlinedText {
+                    text: root.titre;
+                    font-size: root.titre.character-count > 8 ? 26px : 30px;
+                    thickness: 2px;
+                    depth: 3px;
+                    stroke-color: Theme.slate-dark;
+                    shadow: Theme.dark ? #05080F : Theme.slate;
                 }
             }
         }
-        PixelLabel {
-            text: root.sur-titre;
-            font-size: 12px;
-            color: root.accent;
-            horizontal-alignment: center;
-        }
-        HorizontalLayout {
-            alignment: center;
-            padding-top: 6px;
-            padding-bottom: 28px;
-            OutlinedText {
-                text: root.titre;
-                font-size: 46px;
-                thickness: 3px;
-                depth: 5px;
-                stroke-color: #0E1527;
-                shadow: #070B16;
-            }
-        }
-        VerticalLayout {
-            spacing: 12px;
-            padding-bottom: 32px;
+        if !root.compacte: VerticalLayout {
+            spacing: 8px;
+            padding-bottom: 20px;
             for a in root.avantages: Avantage {
                 text: a;
                 couleur: root.accent;
@@ -160,104 +202,353 @@ component Moitie inherits Rectangle {
 }
 
 export component ChoixCompte inherits Rectangle {
+    // ── Multijoueur ──
     property <string> pseudo;
-    property <bool> pseudo-ok: root.pseudo != "" && root.pseudo.character-count <= 16;
-    // la moitié survolée prend un peu plus de place
-    property <float> part: gauche.survol ? 0.54 : droite.survol ? 0.46 : 0.5;
-    animate part { duration: 380ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
-    opacity: 0;
-    animate opacity { duration: 260ms; easing: ease-out; }
-    init => { self.opacity = 1; }
+    property <string> mot-de-passe;
+    property <string> parrain;
+    /// « Utiliser un autre compte » : le formulaire à la place de « Continuer »
+    property <bool> autre-compte;
+    property <bool> formulaire: AppState.server-account == "" || root.autre-compte;
+    property <bool> champs-ok: root.pseudo != "" && root.mot-de-passe != "" && !AppState.choice-busy;
+    /// toujours les trois : ceux que le serveur n'a pas encore disent « bientôt » au clic
+    property <bool> externes: true;
+    // ── Solo ──
+    property <bool> solo-ok: AppState.solo-pseudo != "" && AppState.solo-pseudo.character-count <= 16;
+
+    property <length> largeur-carte: min(400px, (root.width - 120px) / 2);
+    // entrée en douceur : le voile, puis les cartes qui montent
+    property <float> entree: 0;
+    animate entree { duration: 520ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    init => { self.entree = 1; }
+
+    // le fond du launcher (ciel et paysage), sans l'accueil derrière
+    background: Theme.dark ? @linear-gradient(160deg, #0E1527 0%, #0A0F1D 55%, #070B16 100%)
+        : @linear-gradient(135deg, #BAD6F7 0%, #95B9E4 45%, #5B7FB0 100%);
+    Rectangle {
+        property <length> r: 700px;
+        x: parent.width * 0.5 - self.r;
+        y: -self.r * 0.9;
+        width: self.r * 2;
+        height: self.r * 2;
+        background: Theme.dark ? @radial-gradient(circle, #6F9CFF33 0%, #6F9CFF00 60%) : @radial-gradient(circle, #E4F1FF88 0%, #E4F1FF00 60%);
+    }
+    Paysage { }
+    // voile léger : les cartes ressortent, le paysage reste visible
+    Rectangle {
+        background: Theme.dark ? #05080F.with-alpha(0.35 * root.entree) : #14203A.with-alpha(0.18 * root.entree);
+    }
     TouchArea { }
 
-    gauche := Moitie {
-        x: 0;
-        width: parent.width * root.part;
-        fond: @linear-gradient(160deg, #2F6FD6 0%, #1D3F86 55%, #0E1F45 100%);
-        accent: #9CC0FF;
-        icon: "\u{E77B}";
-        sur-titre: Tr.t("Choix_Premium_Sous");
-        titre: Tr.t("Choix_Premium");
-        avantages: [Tr.t("Choix_Premium_1"), Tr.t("Choix_Premium_2"), Tr.t("Choix_Premium_3")];
-        GrosBouton {
-            text: Tr.t("Choix_Premium_Bouton");
-            microsoft: true;
-            fond: white;
-            encre: #1C2335;
-            clicked => { AppState.choose-premium(); }
+    // en haut : la barre pour déplacer la fenêtre
+    Rectangle {
+        height: 64px;
+        y: 0;
+        TouchArea {
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                    AppState.drag();
+                }
+            }
+            double-clicked => { AppState.toggle-maximize(); }
         }
     }
-    droite := Moitie {
-        x: parent.width * root.part;
-        width: parent.width - self.x;
-        fond: @linear-gradient(200deg, #1C2335 0%, #111829 55%, #070B16 100%);
-        accent: #1DE062;
-        icon: "\u{E7FC}";
-        sur-titre: Tr.t("Choix_HorsLigne_Sous");
-        titre: Tr.t("Choix_HorsLigne");
-        avantages: [Tr.t("Choix_HorsLigne_1"), Tr.t("Choix_HorsLigne_2"), Tr.t("Choix_HorsLigne_3")];
-        VerticalLayout {
-            spacing: 12px;
-            GlassInput {
-                height: 48px;
-                font-size: 15px;
-                placeholder: Tr.t("Choix_Pseudo");
-                text <=> root.pseudo;
-                accepted => {
-                    if (root.pseudo-ok) {
-                        AppState.choose-offline(root.pseudo);
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 0px;
+        // ── le logo et la question ──
+        HorizontalLayout {
+            alignment: center;
+            spacing: 14px;
+            padding-bottom: 6px;
+            Image {
+                width: 46px;
+                height: 46px;
+                source: Theme.dark ? @image-url("../assets/logo-nuit.png") : @image-url("../assets/logo-brume.png");
+            }
+            VerticalLayout {
+                alignment: center;
+                OutlinedText {
+                    text: "SPARNACRAFT";
+                    font-size: 28px;
+                    thickness: 2px;
+                    depth: 3px;
+                    stroke-color: Theme.slate-dark;
+                    shadow: Theme.dark ? #05080F : Theme.slate;
+                }
+            }
+        }
+        Text {
+            text: Tr.t("Choix_Titre");
+            font-size: 16px;
+            font-weight: 600;
+            color: Theme.dark ? Theme.text-muted : #FFFFFFE6;
+            horizontal-alignment: center;
+        }
+
+        // ── les deux cartes ──
+        HorizontalLayout {
+            alignment: center;
+            spacing: 22px;
+            padding-top: 26px;
+            padding-bottom: 22px;
+
+            Rectangle {
+            width: root.largeur-carte;
+            min-height: gauche.min-height;
+            preferred-height: gauche.preferred-height;
+            gauche := Carte {
+                width: parent.width;
+                height: parent.height;
+                y: (1 - root.entree) * 30px - (self.survol ? 4px : 0px);
+                animate y { duration: 300ms; easing: ease-out; }
+                accent: Theme.dark ? #9CC0FF : #2F6FD6;
+                icon: "\u{E774}";
+                sur-titre: Tr.t("Choix_Serveur_Sous");
+                titre: Tr.t("Choix_Serveur");
+                avantages: [Tr.t("Choix_Serveur_1"), Tr.t("Choix_Serveur_2"), Tr.t("Choix_Serveur_3")];
+                compacte: (root.formulaire && root.externes) || AppState.oauth-wait != "";
+
+                // connexion Google & co en cours : on attend le navigateur
+                if AppState.oauth-wait != "": VerticalLayout {
+                    spacing: 12px;
+                    Rectangle {
+                        height: 88px;
+                        border-radius: Theme.radius-m;
+                        background: Theme.glass;
+                        border-width: 1px;
+                        border-color: Theme.glass-border;
+                        VerticalLayout {
+                            alignment: center;
+                            padding: 14px;
+                            spacing: 6px;
+                            Text {
+                                text: Tr.t("Choix_Externe_Attente_Titre");
+                                font-size: 14.5px;
+                                font-weight: 700;
+                                color: Theme.text;
+                                horizontal-alignment: center;
+                            }
+                            Text {
+                                text: Tr.t("Choix_Externe_Attente");
+                                font-size: 13px;
+                                color: Theme.text-muted;
+                                horizontal-alignment: center;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                    Bouton {
+                        text: Tr.t("Choix_Externe_Annuler");
+                        contour: true;
+                        clicked => { AppState.cancel-oauth(); }
+                    }
+                }
+
+                // compte déjà connu : on continue en un clic
+                if AppState.oauth-wait == "" && !root.formulaire: VerticalLayout {
+                    spacing: 10px;
+                    Bouton {
+                        text: Tr.t("Choix_Continuer") + " " + AppState.server-account;
+                        fond: Theme.fill;
+                        enabled: !AppState.choice-busy;
+                        clicked => { AppState.choose-server-continue(); }
+                    }
+                    Bouton {
+                        text: Tr.t("Choix_AutreCompte");
+                        contour: true;
+                        clicked => {
+                            root.autre-compte = true;
+                            AppState.choice-error = "";
+                        }
+                    }
+                }
+
+                // sinon : pseudo et mot de passe, ou Google & co
+                if AppState.oauth-wait == "" && root.formulaire: VerticalLayout {
+                    spacing: 10px;
+                    GlassInput {
+                        height: 44px;
+                        font-size: 14px;
+                        enabled: !AppState.choice-busy;
+                        placeholder: Tr.t("Serveur_Pseudo_Placeholder");
+                        text <=> root.pseudo;
+                        edited => { AppState.choice-error = ""; }
+                    }
+                    GlassInput {
+                        height: 44px;
+                        font-size: 14px;
+                        enabled: !AppState.choice-busy;
+                        input-type: InputType.password;
+                        placeholder: Tr.t("Serveur_MotDePasse_Placeholder");
+                        text <=> root.mot-de-passe;
+                        edited => { AppState.choice-error = ""; }
+                        accepted => {
+                            if (root.champs-ok) {
+                                AppState.choose-server-login(root.pseudo, root.mot-de-passe);
+                            }
+                        }
+                    }
+                    // le parrain : seulement pour créer un compte (ignoré à la connexion)
+                    GlassInput {
+                        height: 38px;
+                        font-size: 13px;
+                        enabled: !AppState.choice-busy;
+                        placeholder: Tr.t("Serveur_Parrain_Placeholder");
+                        text <=> root.parrain;
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        padding-top: 2px;
+                        Bouton {
+                            horizontal-stretch: 1;
+                            text: AppState.choice-busy ? Tr.t("Choix_Connexion") : Tr.t("Serveur_Connexion");
+                            enabled: root.champs-ok;
+                            clicked => { AppState.choose-server-login(root.pseudo, root.mot-de-passe); }
+                        }
+                        Bouton {
+                            horizontal-stretch: 1;
+                            text: Tr.t("Serveur_Inscription");
+                            contour: true;
+                            enabled: root.champs-ok;
+                            clicked => { AppState.choose-server-register(root.pseudo, root.mot-de-passe, root.parrain); }
+                        }
+                    }
+                    if root.externes: HorizontalLayout {
+                        spacing: 10px;
+                        padding-top: 4px;
+                        padding-bottom: 2px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            Rectangle {
+                                height: 1px;
+                                background: Theme.line;
+                            }
+                        }
+                        Text {
+                            text: Tr.t("Choix_Externe_Ou");
+                            font-size: 12px;
+                            font-weight: 600;
+                            color: Theme.text-dim;
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            Rectangle {
+                                height: 1px;
+                                background: Theme.line;
+                            }
+                        }
+                    }
+                    if root.externes: HorizontalLayout {
+                        spacing: 8px;
+                        for f in ["google", "discord", "microsoft"]: BoutonFournisseur {
+                            horizontal-stretch: 1;
+                            id: f;
+                            enabled: !AppState.choice-busy;
+                            clicked => { AppState.choose-server-oauth(f); }
+                        }
+                    }
+                    if AppState.choice-error != "": Text {
+                        text: AppState.choice-error;
+                        font-size: 13px;
+                        font-weight: 600;
+                        color: Theme.danger;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 18px;
+                        padding-top: 2px;
+                        Text {
+                            text: Tr.t("Choix_Site");
+                            font-size: 12.5px;
+                            font-weight: 600;
+                            color: zone-site.has-hover ? Theme.accent : Theme.text-muted;
+                            zone-site := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { AppState.open-site(); }
+                            }
+                        }
+                        Text {
+                            text: Tr.t("Barre_Discord");
+                            font-size: 12.5px;
+                            font-weight: 700;
+                            color: zone-discord.has-hover ? #8C96FF : #7984F5;
+                            zone-discord := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { AppState.open-discord(); }
+                            }
+                        }
+                        if AppState.server-account != "": Text {
+                            text: Tr.t("Choix_Retour");
+                            font-size: 12.5px;
+                            color: zone-retour.has-hover ? Theme.accent : Theme.text-dim;
+                            zone-retour := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.autre-compte = false;
+                                    AppState.choice-error = "";
+                                }
+                            }
+                        }
+                    }
+                }
+                // erreur d'une connexion Google & co (compte déjà connu)
+                if AppState.oauth-wait == "" && !root.formulaire && AppState.choice-error != "": Text {
+                    text: AppState.choice-error;
+                    font-size: 13px;
+                    font-weight: 600;
+                    color: Theme.danger;
+                    wrap: word-wrap;
+                }
+            }
+            }
+
+            Rectangle {
+            width: root.largeur-carte;
+            min-height: droite.min-height;
+            preferred-height: droite.preferred-height;
+            droite := Carte {
+                width: parent.width;
+                height: parent.height;
+                y: (1 - root.entree) * 42px - (self.survol ? 4px : 0px);
+                animate y { duration: 300ms; easing: ease-out; }
+                accent: #1DE062;
+                icon: "\u{E7FC}";
+                sur-titre: Tr.t("Choix_Solo_Sous");
+                titre: Tr.t("Choix_Solo");
+                avantages: [Tr.t("Choix_Solo_1"), Tr.t("Choix_Solo_2"), Tr.t("Choix_Solo_3")];
+                VerticalLayout {
+                    spacing: 10px;
+                    GlassInput {
+                        height: 44px;
+                        font-size: 14px;
+                        placeholder: Tr.t("Choix_Pseudo");
+                        text <=> AppState.solo-pseudo;
+                        accepted => {
+                            if (root.solo-ok) {
+                                AppState.choose-offline(AppState.solo-pseudo);
+                            }
+                        }
+                    }
+                    Bouton {
+                        text: Tr.t("Choix_Solo_Bouton");
+                        fond: Theme.green-dark;
+                        enabled: root.solo-ok;
+                        clicked => { AppState.choose-offline(AppState.solo-pseudo); }
                     }
                 }
             }
-            GrosBouton {
-                text: Tr.t("Choix_HorsLigne_Bouton");
-                fond: #13B24C;
-                encre: white;
-                enabled: root.pseudo-ok;
-                clicked => { AppState.choose-offline(root.pseudo); }
             }
         }
-    }
 
-    // séparation, avec « ou » au milieu
-    Rectangle {
-        x: parent.width * root.part - 1px;
-        width: 2px;
-        background: #FFFFFF1F;
-    }
-    Rectangle {
-        x: parent.width * root.part - self.width / 2;
-        y: (parent.height - self.height) / 2;
-        width: 44px;
-        height: 44px;
-        border-radius: 22px;
-        background: #0E1527;
-        border-width: 2px;
-        border-color: #FFFFFF2E;
         Text {
-            text: "/";
-            font-size: 18px;
-            font-weight: 800;
-            color: #FFFFFFB3;
+            text: Tr.t("Choix_Plus_Tard");
+            font-size: 12.5px;
+            color: Theme.dark ? Theme.text-dim : #FFFFFFC0;
+            horizontal-alignment: center;
         }
-    }
-
-    // en haut : la question ; en bas : on pourra changer
-    Text {
-        y: 36px;
-        width: parent.width;
-        text: Tr.t("Choix_Titre");
-        font-size: 22px;
-        font-weight: 800;
-        color: white;
-        horizontal-alignment: center;
-    }
-    Text {
-        y: parent.height - 44px;
-        width: parent.width;
-        text: Tr.t("Choix_Plus_Tard");
-        font-size: 13px;
-        color: #FFFFFF99;
-        horizontal-alignment: center;
     }
 }

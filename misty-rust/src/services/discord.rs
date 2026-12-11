@@ -12,9 +12,14 @@ use discord_rich_presence::{activity, DiscordIpc, DiscordIpcClient};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Mutex, OnceLock};
 
-/// Logo de Misty (Discord accepte une adresse d'image pour le Rich Presence).
-const LOGO: &str = "https://projet.invalid/assets/icone.png";
-const SITE: &str = "https://projet.invalid";
+/// Grande image du statut : la clé d'une image « Rich Presence Assets » de l'application Discord
+/// (`app_info::DISCORD_APP_ID`, portail des développeurs Discord), ou une adresse d'image.
+const LOGO: &str = "logo";
+
+/// Le bouton du statut mène au site du serveur.
+fn site() -> String {
+    format!("{}/", app_info::AUTH_SERVEUR.trim().trim_end_matches('/'))
+}
 
 /// Tête du joueur en petite image : Discord la télécharge lui-même depuis mc-heads.net (le service
 /// de skins déjà utilisé par le site), par UUID pour un compte Microsoft, par pseudo sinon.
@@ -74,10 +79,9 @@ fn canal() -> &'static Mutex<Sender<Message>> {
     })
 }
 
-/// Option "Rich Presence Discord" (activée par défaut).
+/// Rich Presence Discord : toujours actif dans ce launcher.
 pub fn active() -> bool {
-    // Désactivé : l'application Discord et le logo appartiennent à Misty.
-    false
+    true
 }
 
 pub fn definir(statut: Statut) {
@@ -156,9 +160,12 @@ fn boucle(rx: mpsc::Receiver<Message>) {
                     (Statut::EnJeu { pseudo, .. }, _) => Some((pseudo.clone(), None)),
                     (Statut::Launcher(_), j) => j.clone(),
                 };
-                let petite = compte.as_ref().map(|(pseudo, uuid)| (tete(uuid.as_deref().unwrap_or(pseudo)), pseudo.clone()));
-                let texte_logo = format!("Mistly {}", app_info::VERSION);
+                // (par UUID Microsoft seulement : par pseudo, mc-heads montrerait le skin d'un
+                // autre joueur, celui du compte Mojang du même nom)
+                let petite = compte.as_ref().and_then(|(pseudo, uuid)| uuid.as_ref().map(|u| (tete(u), pseudo.clone())));
+                let texte_logo = format!("SparnaCraft {}", app_info::VERSION);
                 let bouton = loc::t("Discord_Bouton");
+                let site = site();
                 let mut images = activity::Assets::new().large_image(LOGO).large_text(&texte_logo);
                 if let Some((url, pseudo)) = &petite {
                     images = images.small_image(url).small_text(pseudo);
@@ -168,7 +175,7 @@ fn boucle(rx: mpsc::Receiver<Message>) {
                     .state(&state)
                     .timestamps(activity::Timestamps::new().start(depuis))
                     .assets(images)
-                    .buttons(vec![activity::Button::new(&bouton, SITE)]);
+                    .buttons(vec![activity::Button::new(&bouton, &site)]);
                 c.set_activity(a)
             }
             _ => c.clear_activity(),

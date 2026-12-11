@@ -8,9 +8,9 @@ license-file = "../LICENSE.txt"
 repository = "https://github.com/Misty-MC/Misty-Launcher"
 build = "build.rs"
 
-# L'exe s'appelle Misty.exe (attendu par la mise à jour automatique et les raccourcis)
+# L'exe s'appelle SparnaCraft.exe (app_info::EXE : mise à jour automatique et raccourcis)
 [[bin]]
-name = "Misty"
+name = "SparnaCraft"
 path = "src/main.rs"
 
 [dependencies]
@@ -32,6 +32,7 @@ chrono = { version = "0.4", features = ["serde"] }
 # Fichiers
 zip = { version = "9", default-features = false, features = ["deflate"] }
 sha1 = "0.11"
+sha2 = "0.10"
 hex = "0.4"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "bmp", "webp"] }
 dirs = "7"
@@ -53,10 +54,10 @@ wry = { version = "0.57", default-features = false }
 winit = "0.30"
 winreg = "0.56"
 mslnk = "0.1"
-windows-sys = { version = "0.61", features = ["Win32_System_SystemInformation", "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_System_Threading"] }
+windows-sys = { version = "0.61", features = ["Win32_System_SystemInformation", "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_Power", "Win32_UI_Shell"] }
 # Musique en jeu : morceau lu par les contrôles multimédia de Windows (services/musique.rs)
 # + raccourcis et barre des tâches (services/lanceur.rs)
-windows = { version = "0.62", features = ["Media_Control", "Foundation", "Storage_Streams", "Win32_System_WinRT", "Win32_Foundation", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_Storage_EnhancedStorage", "Win32_Storage_FileSystem", "Win32_UI_Shell", "Win32_UI_Shell_PropertiesSystem"] }
+windows = { version = "0.62", features = ["Media_Control", "Foundation", "Storage_Streams", "Win32_System_WinRT", "Win32_Foundation", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_Storage_EnhancedStorage", "Win32_Storage_FileSystem", "Win32_UI_Shell", "Win32_UI_Shell_PropertiesSystem", "UI_Notifications", "Data_Xml_Dom"] }
 
 [build-dependencies]
 winresource = "0.1"

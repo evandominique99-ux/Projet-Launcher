@@ -53,12 +53,39 @@ pub const BARRE_MASQUEE: &str = "barremasquee";
 pub const MODE_COMPTE: &str = "modecompte";
 /// Style du pseudo au-dessus de la tête (Misty Client) : "" classique, ou voir services::client::TAGS
 pub const TAG: &str = "tag";
+/// Mises à jour automatiques : "" pas encore proposé, "true", "false" (reproposé au prochain
+/// lancement), "jamais" (ne plus le proposer)
+pub const MAJ_AUTO: &str = "majauto";
+/// Shaders (Iris + Sodium) dans le jeu rapide
+pub const SHADERS: &str = "shaders";
+/// Mode perf (bouton de la barre du haut) : allumé ou non ; ses options juste en dessous (services::perf)
+pub const MODE_PERF: &str = "modeperf";
+/// Le launcher a déjà proposé le mode perf (PC modeste) : il ne le redemande pas
+pub const PERF_PROPOSE: &str = "perfpropose";
+/// Mode perf : fermer les applications ouvertes au lancement
+pub const PERF_APPLIS: &str = "perfapplis";
+/// Mode perf : les applications à ne jamais fermer (exécutables, séparés par des virgules)
+pub const PERF_EXCEPTIONS: &str = "perfexceptions";
+/// Mode perf : graphismes au plus bas, distance de rendu 8
+pub const PERF_GRAPHISMES: &str = "perfgraphismes";
+/// Mode perf : plan d'alimentation « Performances élevées » et jeu en priorité haute
+pub const PERF_PROCESSEUR: &str = "perfprocesseur";
+/// Mode perf : fermer les bureaux virtuels de Windows
+pub const PERF_BUREAUX: &str = "perfbureaux";
+/// Mode perf : jeu en plein écran
+pub const PERF_PLEIN_ECRAN: &str = "perfpleinecran";
+/// Mode perf : V-Sync désactivée
+pub const PERF_VSYNC: &str = "perfvsync";
+/// Mode perf : fermer le launcher après le lancement
+pub const PERF_FERMER: &str = "perffermer";
 
 /// Ordre des clés dans le fichier.
 const CLES: &[&str] = &[
     VERSION_DATA, LAST_PSEUDO, LAST_VERSION, RAM, PREMIUM, RACCOURCI, SUPPR,
     DERNIER_PROFIL, RICH_PRESENCE, LANGUE, THEME, FLOU, SAISON, FOND_FLOU, HORIZON_BUILD, TELECHARGEMENTS,
     CONSOLE, TELEMETRIE, TELEMETRIE_ID, MAJ_PRERELEASE, MISTY_CLIENT, COSMETIQUE, CHAPEAU, MISTY_CHOISI, MISTY_VERSION, PARTAGE, BARRE_MASQUEE, MODE_COMPTE, TAG,
+    MAJ_AUTO, SHADERS, MODE_PERF, PERF_PROPOSE, PERF_APPLIS, PERF_EXCEPTIONS, PERF_GRAPHISMES, PERF_PROCESSEUR, PERF_BUREAUX,
+    PERF_PLEIN_ECRAN, PERF_VSYNC, PERF_FERMER,
 ];
 
 /// data.txt gardé en mémoire : les réglages sont lus des dizaines de fois (à chaque statut
@@ -178,7 +205,7 @@ pub fn initialiser() {
 
     if !paths::data_file().exists() {
         let mut valeurs = HashMap::new();
-        valeurs.insert(LAST_PSEUDO.to_string(), "Mistly".to_string());
+        valeurs.insert(LAST_PSEUDO.to_string(), "Joueur".to_string());
         ecrire(valeurs);
         return;
     }
@@ -223,9 +250,9 @@ pub fn fond_flou() -> u32 {
     get(FOND_FLOU).trim().parse::<u32>().unwrap_or(2).min(10)
 }
 
-/// Thème choisi (0 brume, 1 nuit, 2 comme Windows).
+/// Thème choisi (0 brume, 1 nuit, 2 comme Windows). Par défaut : nuit.
 pub fn theme() -> i32 {
-    get(THEME).trim().parse::<i32>().ok().filter(|t| (0..=2).contains(t)).unwrap_or(0)
+    get(THEME).trim().parse::<i32>().ok().filter(|t| (0..=2).contains(t)).unwrap_or(1)
 }
 
 /// RAM choisie pour le jeu, en Mo.

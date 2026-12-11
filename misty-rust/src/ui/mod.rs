@@ -214,6 +214,18 @@ pub fn installer(app: &Rc<App>) {
     ui.global::<AppState>().on_open_data_folder(|| system_info::ouvrir_dossier(&paths::data_dir()));
     let a = app.clone();
     ui.global::<AppState>().on_nav_clicked(move |i| nav_clicked(&a, i));
+    // la petite fenêtre des mises à jour automatiques : oui, non (redemandé), ne plus me le rappeler
+    let a = app.clone();
+    ui.global::<AppState>().on_update_offer_answer(move |reponse| {
+        use crate::services::settings;
+        match reponse {
+            0 => settings::set(settings::MAJ_AUTO, "true"),
+            1 => settings::set(settings::MAJ_AUTO, "false"),
+            _ => settings::set(settings::MAJ_AUTO, "jamais"),
+        }
+        a.ui.global::<AppState>().set_update_offer(false);
+        a.ui.global::<SettingsState>().set_auto_update(reponse == 0);
+    });
 
     dialogs::installer(app);
     home::installer(app);
@@ -371,7 +383,6 @@ pub async fn demarrer(app: Rc<App>) {
 
     crate::services::settings::initialiser();
     crate::services::pseudos::initialiser();
-    news::charger(&app);
 
     verifier_mise_a_jour(&app, false).await;
     match app.bg(crate::services::update::finaliser()).await {
@@ -390,18 +401,15 @@ pub async fn demarrer(app: Rc<App>) {
     home::initialiser(&app).await;
     app.ui.global::<AppState>().set_ready(true);
 
-    // télémétrie : on demande une fois, puis l'interrupteur des options décide
+    // mises à jour automatiques : proposées tant qu'elles ne sont ni activées ni refusées pour de bon
+    let choix = crate::services::settings::get(crate::services::settings::MAJ_AUTO);
+    if choix != "true" && choix != "jamais" {
+        app.ui.global::<AppState>().set_update_offer(true);
+    }
+
+    // télémétrie : pas de serveur de statistiques pour ce launcher, on ne pose pas la question
     if !crate::services::telemetry::demandee() {
-        let oui = dialogs::confirmer(
-            &app,
-            &loc::t("Telemetrie_Question"),
-            &loc::t("Telemetrie_Question_Texte"),
-            Some(&loc::t("Telemetrie_Accepter")),
-            Some(&loc::t("Telemetrie_Refuser")),
-            false,
-        )
-        .await;
-        crate::services::telemetry::activer(oui);
+        crate::services::telemetry::activer(false);
     }
     crate::services::telemetry::evenement(
         "launcher_start",
@@ -433,7 +441,10 @@ async fn verifier_mise_a_jour(app: &Rc<App>, manuel: bool) {
             return;
         }
     };
-    let installer = dialogs::confirmer(
+    // mises à jour automatiques : installée sans demander (sauf recherche lancée à la main)
+    let automatique = !manuel && crate::services::settings::get(crate::services::settings::MAJ_AUTO) == "true";
+    let installer = automatique
+        || dialogs::confirmer(
         app,
         &loc::t("Maj_Disponible"),
         &if release.prerelease {

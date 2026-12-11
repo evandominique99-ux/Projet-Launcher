@@ -191,7 +191,7 @@ pub fn nouvelle_partie(titre: &str) -> u64 {
         id
     };
     info(&format!("Lancement : {titre}"));
-    ajouter(id, &format!("[{}] [Mistly] {}", heure(), super::loc::tf("Console_Lancement", &[&titre])), MISTY);
+    ajouter(id, &format!("[{}] [SparnaCraft] {}", heure(), super::loc::tf("Console_Lancement", &[&titre])), MISTY);
     id
 }
 
@@ -306,7 +306,7 @@ pub fn fin(id: u64, code: Option<i32>) {
     } else {
         super::loc::t("Console_Ferme")
     };
-    ajouter(id, &format!("[{}] [Mistly] {texte}", heure()), if etat.plantee() { ERREUR } else { MISTY });
+    ajouter(id, &format!("[{}] [SparnaCraft] {texte}", heure()), if etat.plantee() { ERREUR } else { MISTY });
     avec(id, |p| p.fichier = None);
     info(&format!("Fin : {titre} (code {})", code.map(|n| n.to_string()).unwrap_or_else(|| "?".into())));
 }

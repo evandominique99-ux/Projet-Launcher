@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SparnaCraft · Serveur Minecraft moddé</title>
+  <meta name="description" content="SparnaCraft : un serveur Minecraft survie moddé avec Create et Aeronautics, son launcher officiel, ses capes et sa communauté.">
+  <meta name="theme-color" content="#070B16">
+  <link rel="icon" type="image/png" href="/logo.png">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/communaute.css">
+  <link rel="stylesheet" href="/progression.css">
+  <link rel="stylesheet" href="/secrets.css">
+  <link rel="stylesheet" href="/guide-launcher.css">
+  <link rel="stylesheet" href="/tuto-launcher.css">
+  <link rel="stylesheet" href="/articles3d.css">
+  <link rel="stylesheet" href="/panneau.css">
+  <link rel="stylesheet" href="/support.css">
+</head>
+<body>
+  <!-- Icônes du site (thème Brume : trait fin, dégradé bleu de lune) et le jeton -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <linearGradient id="g-brume" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#EAF1FF"/><stop offset="0.55" stop-color="#9DBBFF"/><stop offset="1" stop-color="#5F86E6"/>
+      </linearGradient>
+      <radialGradient id="g-jeton-face" cx="0.36" cy="0.3" r="0.85">
+        <stop offset="0" stop-color="#DCE8FF"/><stop offset="0.45" stop-color="#7FA6FF"/><stop offset="1" stop-color="#2C4FB8"/>
+      </radialGradient>
+      <linearGradient id="g-jeton-bord" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#A9C4FF"/><stop offset="0.5" stop-color="#4F7BE8"/><stop offset="1" stop-color="#1A307A"/>
+      </linearGradient>
+      <radialGradient id="g-jeton-globe" cx="0.35" cy="0.3" r="0.9">
+        <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B9CEFF"/>
+      </radialGradient>
+    </defs>
+    <symbol id="i-skin" viewBox="0 0 24 24"><g fill="none" stroke="url(#g-brume)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="3.2"/><path d="M4 9h16M8.5 12.5h1.5M14 12.5h1.5M10 16.5h4"/></g></symbol>
+    <symbol id="i-cosmetiques" viewBox="0 0 24 24"><g fill="none" stroke="url(#g-brume)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 19.5h14"/><path d="M6 19.5V9.2c0-.7.5-1.2 1.2-1.2h7.6c.7 0 1.2.5 1.2 1.2v10.3"/><path d="M6 15.5h10"/><path d="M19.5 2.8v4.4M17.3 5h4.4"/></g></symbol>
+    <symbol id="i-succes" viewBox="0 0 24 24"><g fill="none" stroke="url(#g-brume)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 4h9v5a4.5 4.5 0 0 1-9 0z"/><path d="M7.5 6H4.5a3 3 0 0 0 3 4M16.5 6h3a3 3 0 0 1-3 4"/><path d="M12 13.5v3.5M8.5 20h7"/></g></symbol>
+    <symbol id="i-troc" viewBox="0 0 24 24"><g fill="none" stroke="url(#g-brume)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h13.5"/><path d="M14 4.8l3.7 3.7-3.7 3.7"/><path d="M20 15.5H6.5"/><path d="M10 11.8l-3.7 3.7 3.7 3.7"/></g></symbol>
+    <symbol id="i-profil" viewBox="0 0 24 24"><g fill="none" stroke="url(#g-brume)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.2" r="3.7"/><path d="M4.8 20.2c1.1-3.9 3.9-5.9 7.2-5.9s6.1 2 7.2 5.9"/></g></symbol>
+    <symbol id="i-parametres" viewBox="0 0 24 24"><g fill="none" stroke="url(#g-brume)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h8.5M17.5 7H20M4 17h2.5M11.5 17H20"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/></g></symbol>
+    <symbol id="i-sortie" viewBox="0 0 24 24"><g fill="none" stroke="url(#g-brume)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.5h3.5a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H14"/><path d="M9.5 8l-4 4 4 4"/><path d="M5.8 12h9"/></g></symbol>
+    <symbol id="i-styles" viewBox="0 0 24 24"><path d="M12 3.2a8.8 8.8 0 1 0 0 17.6c1.5 0 2-1 1.6-2.1-.5-1.3.3-2.6 1.7-2.6h2.2a3.3 3.3 0 0 0 3.3-3.3C20.8 7 16.9 3.2 12 3.2z" fill="none" stroke="url(#g-brume)" stroke-width="1.8" stroke-linejoin="round"/><circle cx="7.6" cy="11" r="1.6" fill="#FF7A9C"/><circle cx="10.6" cy="7" r="1.6" fill="#FFE45C"/><circle cx="15.4" cy="7.6" r="1.6" fill="#7FD8FF"/></symbol>
+    <symbol id="i-cadenas" viewBox="0 0 24 24"><g fill="none" stroke="#E8EEFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.4" fill="rgba(7,11,22,.7)"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5"/></g></symbol>
+    <symbol id="i-coffre" viewBox="0 0 24 24"><g fill="none" stroke="url(#g-brume)" stroke-width="1.7" stroke-linejoin="round"><path d="M4 10.5h16V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M4 10.5V9a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v1.5"/><rect x="10" y="9" width="4" height="4.5" rx="1" fill="rgba(7,11,22,.7)"/></g></symbol>
+    <symbol id="i-carte" viewBox="0 0 24 24"><g fill="none" stroke="url(#g-brume)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2.4"/><path d="M3 10h18M7 14.5h3"/></g></symbol>
+    <!-- le jeton : une pièce d'acier bleu au bord en engrenage, frappée du globe de SparnaCraft (comme le logo) -->
+    <symbol id="i-jeton" viewBox="0 0 32 32">
+      <path d="M16.00 0.70L18.79 1.97L21.86 1.86L23.94 4.11L26.82 5.18L27.89 8.06L30.14 10.14L30.03 13.21L31.30 16.00L30.03 18.79L30.14 21.86L27.89 23.94L26.82 26.82L23.94 27.89L21.86 30.14L18.79 30.03L16.00 31.30L13.21 30.03L10.14 30.14L8.06 27.89L5.18 26.82L4.11 23.94L1.86 21.86L1.97 18.79L0.70 16.00L1.97 13.21L1.86 10.14L4.11 8.06L5.18 5.18L8.06 4.11L10.14 1.86L13.21 1.97z" fill="url(#g-jeton-bord)"/>
+      <circle cx="16" cy="16" r="12.7" fill="#0F1C4A"/>
+      <circle cx="16" cy="16" r="11.7" fill="url(#g-jeton-face)"/>
+      <circle cx="16" cy="16" r="9.7" fill="none" stroke="#1A307A" stroke-opacity="0.6" stroke-width="0.8" stroke-dasharray="1.3 1.1"/>
+      <circle cx="16" cy="16" r="5.9" fill="url(#g-jeton-globe)" stroke="#1A307A" stroke-width="1"/>
+      <g fill="none" stroke="#3B62D0" stroke-width="0.85" stroke-linecap="round">
+        <ellipse cx="16" cy="16" rx="2.5" ry="5.9"/>
+        <path d="M10.3 14.2h11.4M10.3 17.8h11.4"/>
+      </g>
+      <path d="M22.6 6.1l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6z" fill="#FFFFFF"/>
+      <path d="M7 12.4a9.6 9.6 0 0 1 6.3-6.7" fill="none" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="1.4" stroke-linecap="round"/>
+    </symbol>
+  </svg>
+  <!-- la scène de nuit, derrière tout le site : étoiles, lune, brume, montagnes -->
+  <div class="scene" aria-hidden="true">
+    <canvas id="etoiles"></canvas>
+    <div class="lune" data-parallaxe="-0.08"></div>
+    <div class="montagnes loin" data-parallaxe="0.25"></div>
+    <div class="montagnes milieu" data-parallaxe="0.4"></div>
+    <div class="brume b1"></div>
+    <div class="brume b2"></div>
+    <div class="montagnes pres" data-parallaxe="0.6"></div>
+  </div>
+
+  <!-- ───── Barre du haut ───── -->
+  <header class="barre" id="barre">
+    <a class="marque" href="#accueil" aria-label="SparnaCraft, accueil">
+      <img src="/logo-96.png" alt="" width="38" height="38" class="marque-logo" decoding="async">
+      <span class="marque-nom">SPARNACRAFT</span>
+    </a>
+    <nav class="onglets" id="onglets" aria-label="Navigation principale">
+      <span class="pastille" id="pastille" aria-hidden="true"></span>
+      <a href="#accueil" data-lien="accueil">Accueil</a>
+      <a href="#telecharger" data-lien="telecharger">Télécharger</a>
+      <a href="#wiki" data-lien="wiki">Wiki</a>
+      <a href="#reglement" data-lien="reglement">Règlement</a>
+      <div class="menu-communaute" id="menu-communaute">
+        <a href="#articles" data-lien="communaute" class="onglet-communaute" id="bouton-communaute" aria-haspopup="true" aria-expanded="false">Communauté<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></a>
+        <div class="deroulant-communaute" id="deroulant-communaute" role="menu">
+          <a href="#articles" role="menuitem" data-sous="articles"><span class="ico-com" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z M8 9h8 M8 13h8 M8 17h5"/></svg></span><span><b>Articles</b><small>Actus, annonces et mises à jour</small></span></a>
+          <a href="#carte" role="menuitem" data-sous="carte"><span class="ico-com" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14 M15 6v14"/></svg></span><span><b>Carte</b><small>Le monde du serveur en direct</small></span></a>
+          <a href="#top" role="menuitem" data-sous="top"><span class="ico-com" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4h10v4a5 5 0 0 1-10 0z M7 6H4a3 3 0 0 0 3 4 M17 6h3a3 3 0 0 1-3 4 M12 13v4 M8 20h8"/></svg></span><span><b>Top</b><small>Classements : temps de jeu, jetons, votes…</small></span></a>
+          <a href="#market" role="menuitem" data-sous="market"><span class="ico-com" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9l1.5-5h13L20 9 M4 9h16v2a2.7 2.7 0 0 1-5.3 0 2.7 2.7 0 0 1-5.4 0A2.7 2.7 0 0 1 4 11z M5 12.5V20h14v-7.5 M10 20v-5h4v5"/></svg></span><span><b>Market</b><small>Acheter et vendre ses objets</small></span></a>
+          <a href="#economie" role="menuitem" data-sous="economie"><span class="ico-com" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19h16 M5 15l4-5 4 3 6-8 M15 5h4v4"/></svg></span><span><b>Économie</b><small>Le cours du jeton, en direct</small></span></a>
+          <a href="#joueurs" role="menuitem" data-sous="joueurs"><span class="ico-com" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5 M16 4.5a3.3 3.3 0 0 1 0 6.4 M18 14.8c2 .8 3.2 2.5 3.6 5.2"/></svg></span><span><b>Joueurs</b><small>Profils, amis et trocs</small></span></a>
+        </div>
+      </div>
+      <a href="#voter" data-lien="voter">Voter</a>
+      <a href="#boutique" data-lien="boutique" class="onglet-boutique">Boutique</a>
+    </nav>
+    <div class="compte-barre">
+      <a href="https://discord.gg/WKBTk4XkdG" class="bouton-discord" data-discord target="_blank" rel="noopener" title="Rejoindre le Discord" aria-label="Discord"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M20.3 4.4A19.6 19.6 0 0 0 15.4 3l-.6 1.3a18 18 0 0 0-5.6 0L8.6 3a19.5 19.5 0 0 0-4.9 1.5C.6 9.1-.3 13.7.1 18.2a19.7 19.7 0 0 0 6 3l1.3-2a12.8 12.8 0 0 1-2-1l.5-.4a14 14 0 0 0 12.2 0l.5.4c-.7.4-1.3.7-2 1l1.3 2a19.6 19.6 0 0 0 6-3c.5-5.2-.9-9.8-3.6-13.8zM8.5 15.4c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4zm7 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4z"/></svg></a>
+      <a href="#distributeur" class="bouton-atm" data-lien="distributeur" title="Distributeur de crédits"><svg class="ico" aria-hidden="true"><use href="#i-carte"/></svg> ATM</a>
+      <a href="#connexion" class="bouton petit" data-si="deconnecte">Se connecter</a>
+      <div class="menu-compte" data-si="connecte">
+        <button type="button" class="bouton-compte" id="bouton-compte" aria-haspopup="true" aria-expanded="false">
+          <canvas id="tete-barre" width="8" height="8" aria-hidden="true"></canvas>
+          <span id="nav-pseudo">Mon compte</span>
+          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+        <div class="deroulant" id="deroulant" role="menu">
+          <a href="#succes" class="deroulant-titre" id="menu-titre" role="menuitem" title="Ton titre de succès (change-le dans Succès)"></a>
+          <a href="#skin" role="menuitem"><svg class="ico"><use href="#i-skin"/></svg>Skin</a>
+          <a href="#cosmetiques" role="menuitem"><svg class="ico"><use href="#i-cosmetiques"/></svg>Cosmétiques</a>
+          <a href="#coffres" role="menuitem"><svg class="ico"><use href="#i-coffre"/></svg>Mes coffres<span class="pastille-troc pastille-coffres" id="pastille-coffres" hidden></span></a>
+          <a href="#succes" role="menuitem"><svg class="ico"><use href="#i-succes"/></svg>Succès<span class="pastille-troc" id="pastille-succes" hidden></span></a>
+          <a href="#succes?onglet=secrets" role="menuitem" class="menu-chasse"><svg class="ico"><use href="#i-succes"/></svg>Chasse aux secrets<span class="pastille-chasse" id="pastille-chasse" hidden></span></a>
+          <a href="#troc" role="menuitem"><svg class="ico"><use href="#i-troc"/></svg>Troc<span class="pastille-troc" id="pastille-troc" hidden></span></a>
+          <a href="#profil" role="menuitem"><svg class="ico"><use href="#i-profil"/></svg>Mon profil</a>
+          <a href="#parametres" role="menuitem"><svg class="ico"><use href="#i-parametres"/></svg>Paramètres</a>
+          <a href="#panneau" role="menuitem" id="menu-panneau" class="menu-panneau" hidden><svg class="ico"><use href="#i-cadenas"/></svg>Panneau admin<span class="pastille-troc" id="pastille-support" hidden title="Demandes de support à traiter"></span></a>
+          <hr>
+          <div class="deroulant-jetons" title="Tes jetons (gagnés en votant)"><svg class="jeton"><use href="#i-jeton"/></svg><b id="menu-jetons">0</b> jetons</div>
+          <button type="button" role="menuitem" id="deconnexion"><svg class="ico"><use href="#i-sortie"/></svg>Se déconnecter</button>
+        </div>
+      </div>
+      <button type="button" class="bouton-menu" id="bouton-menu" aria-label="Menu">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="contenu">
+    <!-- ───────────── Accueil ───────────── -->
+    <section id="page-accueil" class="page">
+      <div class="heros">
+        <div class="heros-logo" data-parallaxe="-0.2">
+          <img src="/logo.png" alt="" class="logo-tourne">
+          <div class="logo-lueur"></div>
+        </div>
+        <p class="sur-titre apparait">SERVEUR MINECRAFT SURVIE MODDÉ</p>
+        <h1 class="titre-geant" id="titre-geant" aria-label="SparnaCraft">SPARNACRAFT</h1>
+        <p class="accroche apparait" style="--d: 0.45s">Des machines, des dirigeables, une économie et des factions.
+          Un monde que vous construisez ensemble, avec son launcher officiel.</p>
+        <div class="actions apparait" style="--d: 0.6s">
+          <a class="bouton grand aimant" href="#telecharger">Télécharger le launcher</a>
+          <a class="bouton grand secondaire aimant" href="#wiki">Découvrir le serveur</a>
+          <a class="bouton grand discord aimant" data-discord href="https://discord.gg/WKBTk4XkdG" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M20.3 4.4A19.6 19.6 0 0 0 15.4 3l-.6 1.3a18 18 0 0 0-5.6 0L8.6 3a19.5 19.5 0 0 0-4.9 1.5C.6 9.1-.3 13.7.1 18.2a19.7 19.7 0 0 0 6 3l1.3-2a12.8 12.8 0 0 1-2-1l.5-.4a14 14 0 0 0 12.2 0l.5.4c-.7.4-1.3.7-2 1l1.3 2a19.6 19.6 0 0 0 6-3c.5-5.2-.9-9.8-3.6-13.8zM8.5 15.4c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4zm7 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4z"/></svg> Rejoindre le Discord</a>
+        </div>
+        <a class="defiler" href="#decouvrir" aria-label="Défiler"><span></span></a>
+      </div>
+
+      <!-- une phrase qui s'allume mot après mot en défilant -->
+      <section class="manifeste" id="decouvrir">
+        <p class="mots" id="manifeste">Chaque engrenage fait tourner le monde : construis, décolle, commerce et laisse ta marque sur SparnaCraft.</p>
+      </section>
+
+      <section class="atouts">
+        <article class="atout revele carte-lumiere">
+          <div class="atout-num">01</div>
+          <h3>Create</h3>
+          <p>Engrenages, tapis roulants, presses et trains : automatise tout, de la mine à l'usine.</p>
+        </article>
+        <article class="atout revele carte-lumiere" style="--d: 0.1s">
+          <div class="atout-num">02</div>
+          <h3>Aeronautics</h3>
+          <p>Assemble des dirigeables et des navires volants, et pars explorer le monde par les airs.</p>
+        </article>
+        <article class="atout revele carte-lumiere" style="--d: 0.2s">
+          <div class="atout-num">03</div>
+          <h3>Économie</h3>
+          <p>Produis, vends, achète : les joueurs font les prix et les marchés.</p>
+        </article>
+        <article class="atout revele carte-lumiere" style="--d: 0.3s">
+          <div class="atout-num">04</div>
+          <h3>Factions</h3>
+          <p>Allie-toi, défends ta base et écris l'histoire du serveur avec ton équipe.</p>
+        </article>
+      </section>
+
+      <section class="chiffres revele">
+        <div><span class="chiffre" data-compteur="joueurs">0</span><small>joueurs inscrits</small></div>
+        <div><span class="chiffre" data-compteur="enLigne">0</span><small>sur le launcher en ce moment</small></div>
+        <div><span class="chiffre" data-compteur="capes">0</span><small>cosmétiques et plus de <b class="chiffre-petit" data-compteur="variantes">0</b> variantes</small></div>
+      </section>
+
+      <!-- pourquoi SparnaCraft : l'histoire du projet, du texte seul (rien à charger) -->
+      <section class="histoire revele" id="pourquoi">
+        <div class="histoire-texte">
+          <p class="sur-titre">NOTRE HISTOIRE</p>
+          <h2 class="titre-section">Pourquoi SparnaCraft ?</h2>
+          <p>Tout a commencé par une survie moddée entre amis, hébergée sur Aternos, avec ses bots. Très vite, un problème : certains jouaient sur des PC modestes, comme ceux du lycée, et au-delà d'une dizaine de mods le jeu devenait trop lourd. Une partie de la bande ne pouvait plus suivre.</p>
+          <p><b>SparnaCraft est né pour régler ça</b> : un launcher dédié et un serveur pensés pour tourner sur tous les PC, sans renoncer aux mods ni aux bonnes fonctionnalités. Pour que tout le monde puisse jouer, ensemble.</p>
+        </div>
+        <ul class="histoire-points">
+          <li><span aria-hidden="true">01</span><div><b>Tous les PC</b><small>Du PC du lycée au PC gamer, du plus modeste au plus puissant.</small></div></li>
+          <li><span aria-hidden="true">02</span><div><b>Des mods, sans ramer</b><small>Une vraie survie moddée, réglée pour rester fluide.</small></div></li>
+          <li><span aria-hidden="true">03</span><div><b>Prêt en un clic</b><small>Le launcher installe le jeu, les mods et les réglages pour toi.</small></div></li>
+        </ul>
+      </section>
+
+      <section class="defilant revele" aria-label="Les cosmétiques du serveur">
+        <h2 class="titre-section">Porte tes couleurs</h2>
+        <p class="sous">Capes, chapeaux, masques et sacs à dos originaux, visibles en jeu sans aucun mod.</p>
+        <div class="ruban"><div class="ruban-piste" id="ruban-capes"></div></div>
+        <!-- la boutique, sous le ruban : trois pièces exclusives (app.js, offresSoutien) -->
+        <a class="accueil-boutique" href="#boutique" id="accueil-vitrine" aria-label="La boutique SparnaCraft">
+          <span class="accueil-boutique-pieces" id="accueil-pieces" aria-hidden="true"></span>
+          <span class="accueil-boutique-texte"><b>Le Club SparnaCraft et les bundles exclusifs</b><small>Des cosmétiques introuvables ailleurs. Chaque euro sert à payer le serveur.</small></span>
+          <span class="bouton accueil-boutique-lien">Voir la boutique <span aria-hidden="true">→</span></span>
+        </a>
+      </section>
+
+      <section class="etapes-accueil">
+        <h2 class="titre-section revele">Rejoindre en trois étapes</h2>
+        <ol class="etapes">
+          <li class="revele"><span>1</span><h3>Télécharge</h3><p>Le launcher SparnaCraft installe le jeu, les mods et les réglages pour toi.</p></li>
+          <li class="revele" style="--d: 0.12s"><span>2</span><h3>Crée ton compte</h3><p>Un pseudo protégé, ici ou dans le launcher, en quelques secondes.</p></li>
+          <li class="revele" style="--d: 0.24s"><span>3</span><h3>Joue</h3><p>Clique sur JOUER : tu arrives sur le serveur, ton skin et ta cape sont déjà là.</p></li>
+        </ol>
+        <div class="actions revele"><a class="bouton grand aimant" href="#telecharger">Télécharger SparnaCraft</a></div>
+      </section>
+
+      <section class="bloc-discord revele">
+        <div class="bloc-discord-ico"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M20.3 4.4A19.6 19.6 0 0 0 15.4 3l-.6 1.3a18 18 0 0 0-5.6 0L8.6 3a19.5 19.5 0 0 0-4.9 1.5C.6 9.1-.3 13.7.1 18.2a19.7 19.7 0 0 0 6 3l1.3-2a12.8 12.8 0 0 1-2-1l.5-.4a14 14 0 0 0 12.2 0l.5.4c-.7.4-1.3.7-2 1l1.3 2a19.6 19.6 0 0 0 6-3c.5-5.2-.9-9.8-3.6-13.8zM8.5 15.4c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4zm7 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4z"/></svg></div>
+        <div>
+          <h2>La communauté est sur Discord</h2>
+          <p class="sous">Annonces, aide, recherche d'équipe, événements et sondages : viens discuter avec les joueurs et l'équipe.</p>
+        </div>
+        <a class="bouton grand discord aimant" data-discord href="https://discord.gg/WKBTk4XkdG" target="_blank" rel="noopener">Rejoindre le Discord</a>
+      </section>
+    </section>
+
+    <!-- ───────────── Télécharger ───────────── -->
+    <section id="page-telecharger" class="page">
+      <div class="entete-page">
+        <p class="sur-titre">LAUNCHER OFFICIEL</p>
+        <h1 class="titre-page">Télécharger SparnaCraft</h1>
+        <p class="sous">Le seul launcher dont tu as besoin : il installe Minecraft, les mods du serveur et ton skin.</p>
+      </div>
+      <div class="telechargement revele">
+        <div class="telechargement-visuel"><img src="/logo.png" alt="" class="logo-tourne lent"></div>
+        <div class="telechargement-texte">
+          <h2>SparnaCraft pour Windows</h2>
+          <p class="sous">Windows 10 ou 11 · 64 bits · environ 45 Mo</p>
+          <a class="bouton grand aimant" id="lien-telechargement" href="#">Télécharger le launcher</a>
+          <ul class="liste-coches">
+            <li>Java, Minecraft et les mods installés tout seuls</li>
+            <li>Ton compte, tes amis, ton skin et ta cape</li>
+            <li>Mises à jour automatiques</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────── Wiki ───────────── -->
+    <section id="page-wiki" class="page">
+      <div class="entete-page">
+        <p class="sur-titre">WIKI</p>
+        <h1 class="titre-page">Tout savoir sur SparnaCraft</h1>
+      </div>
+      <div class="wiki">
+        <nav class="wiki-sommaire" id="wiki-sommaire" aria-label="Sommaire du wiki"></nav>
+        <article class="wiki-contenu panneau" id="wiki-contenu"></article>
+      </div>
+    </section>
+
+    <!-- ───────────── Règlement ───────────── -->
+    <!-- À compléter : remplace les « À compléter » par tes règles (garde les <li> pour une règle par ligne). -->
+    <section id="page-reglement" class="page">
+      <div class="entete-page">
+        <p class="sur-titre">RÈGLEMENT</p>
+        <h1 class="titre-page">Les règles du serveur</h1>
+        <p class="intro-page">En te connectant à SparnaCraft, tu acceptes ces règles. L'équipe peut sanctionner tout comportement qui gâche le jeu des autres.</p>
+      </div>
+      <div class="reglement">
+        <article class="panneau revele">
+          <p class="numero-regle">01</p>
+          <h2>Respect</h2>
+          <ul>
+            <li class="a-completer">À compléter</li>
+          </ul>
+        </article>
+        <article class="panneau revele">
+          <p class="numero-regle">02</p>
+          <h2>Jeu et constructions</h2>
+          <ul>
+            <li class="a-completer">À compléter</li>
+          </ul>
+        </article>
+        <article class="panneau revele">
+          <p class="numero-regle">03</p>
+          <h2>Triche et mods interdits</h2>
+          <ul>
+            <li class="a-completer">À compléter</li>
+          </ul>
+        </article>
+        <article class="panneau revele">
+          <p class="numero-regle">04</p>
+          <h2>Factions et économie</h2>
+          <ul>
+            <li class="a-completer">À compléter</li>
+          </ul>
+        </article>
+        <article class="panneau revele">
+          <p class="numero-regle">05</p>
+          <h2>Sanctions</h2>
+          <ul>
+            <li class="a-completer">À compléter</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- ───────────── Communauté : Articles ───────────── -->
+    <section id="page-articles" class="page">
+      <div class="entete-page">
+        <p class="sur-titre">COMMUNAUTÉ</p>
+        <h1 class="titre-page">Les actus de SparnaCraft</h1>
+        <p class="sous">Annonces, mises à jour, événements et guides de l'équipe.</p>
+      </div>
+      <div id="articles-contenu" class="articles"></div>
+    </section>
+
+    <!-- ───────────── Communauté : Top ───────────── -->
+    <section id="page-top" class="page">
+      <div class="entete-page">
+        <p class="sur-titre">COMMUNAUTÉ</p>
+        <h1 class="titre-page">Le top des joueurs</h1>
+        <p class="sous">Qui joue le plus, qui vote le plus, qui a la plus belle collection ? Les classements se mettent à jour en direct.</p>
+      </div>
+      <nav class="top-types" id="top-types" aria-label="Classements"></nav>
+      <div class="top-podium" id="top-podium"></div>
+      <ol class="top-liste panneau" id="top-liste"></ol>
+      <div class="top-moi" id="top-moi" hidden></div>
+    </section>
+
+    <!-- ───────────── Communauté : Market ───────────── -->
+    <section id="page-market" class="page">
+      <div class="entete-page">
+        <p class="sur-titre">COMMUNAUTÉ</p>
+        <h1 class="titre-page">Le market</h1>
+        <p class="sous">Achète et vends tes objets du jeu contre des jetons. Chaque objet a sa courbe de prix.</p>
+      </div>
+      <div id="market-contenu" class="economie market"></div>
+    </section>
+
+    <!-- ───────────── Communauté : Économie ───────────── -->
+    <section id="page-economie" class="page">
+      <div class="entete-page">
+        <p class="sur-titre">COMMUNAUTÉ</p>
+        <h1 class="titre-page">L&#39;économie de SparnaCraft</h1>
+        <p class="sous">Le cours du jeton, les jetons en circulation et leur répartition, mis à jour toutes les heures.</p>
+      </div>
+      <div id="economie-contenu" class="economie"></div>
+    </section>
+
+    <!-- ───────────── Communauté : Joueurs ───────────── -->
+    <section id="page-joueurs" class="page">
+      <div class="entete-page">
+        <p class="sur-titre">COMMUNAUTÉ</p>
+        <h1 class="titre-page" id="joueurs-titre">Les joueurs</h1>
+        <p class="sous" id="joueurs-sous">Cherche un joueur : son profil, ses stats, ses cosmétiques. Ajoute-le en ami ou propose-lui un troc.</p>
+      </div>
+      <div id="joueurs-recherche-zone">
+        <form class="joueurs-recherche" id="joueurs-form" role="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+          <input type="search" id="joueurs-q" placeholder="Pseudo d'un joueur" maxlength="16" autocomplete="off" aria-label="Pseudo d'un joueur">
+          <span id="joueurs-compte"></span>
+        </form>
+        <div class="joueurs-grille" id="joueurs-grille"></div>
+      </div>
+      <div id="profil-public" hidden></div>
+    </section>
+
+    <!-- ───────────── Carte ───────────── -->
+    <section id="page-carte" class="page">
+      <div class="entete-page">
+        <p class="sur-titre">CARTE DU MONDE</p>
+        <h1 class="titre-page">La carte en direct</h1>
+      </div>
+      <div class="carte-cadre revele" id="carte-cadre">
+        <div class="carte-bientot">
+          <div class="grille-carte" aria-hidden="true"></div>
+          <h2>Bientôt en ligne</h2>
+          <p class="sous">La carte du monde, avec les bases et les joueurs en direct, ouvrira avec le serveur.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────── Voter ───────────── -->
+    <section id="page-voter" class="page">
+      <div class="entete-page">
+        <p class="sur-titre">VOTER POUR LE SERVEUR</p>
+        <h1 class="titre-page">Vote, gagne des points</h1>
+        <p class="sous">Chaque vote fait monter SparnaCraft dans les classements et attire de nouveaux joueurs. Il te rapporte des points et une récompense en jeu.</p>
+      </div>
+      <div class="grille-2">
+        <div class="panneau revele">
+          <h2>Sites de vote</h2>
+          <p class="sous" data-si="deconnecte"><a href="#connexion">Connecte-toi</a> pour que tes votes te rapportent des points.</p>
+          <div id="sites-vote" class="liste-lignes"></div>
+          <p class="message" id="vote-message" role="alert"></p>
+          <p class="note">1. Clique sur « Voter ». 2. Vote sur la page qui s'ouvre. 3. Reviens ici et clique sur « J'ai voté ».</p>
+        </div>
+        <div class="colonne">
+          <div class="panneau revele" data-si="connecte" style="--d: 0.1s">
+            <h2>Mes points</h2>
+            <p class="gros-chiffre"><span id="mes-points">0</span> <small>points</small></p>
+            <p class="sous" id="mes-votes"></p>
+            <button class="bouton secondaire" type="button" id="recuperer-votes" hidden>Récupérer mes récompenses en jeu</button>
+          </div>
+          <div class="panneau revele" style="--d: 0.2s">
+            <h2>Top voteurs du mois</h2>
+            <ol id="classement" class="classement"></ol>
+          </div>
+        </div>
+      </div>
+      <div class="panneau revele paliers-panneau">
+        <div class="paliers-entete">
+          <div>
+            <h2>Paliers du mois</h2>
+            <p class="sous">Plus tu votes ce mois-ci, plus les récompenses montent. Tout repart de zéro le 1er : les paliers reviennent chaque mois.</p>
+          </div>
+          <span class="compte-a-rebours" id="fin-paliers"></span>
+        </div>
+        <div class="barre-paliers"><span id="progression-paliers"></span></div>
+        <div class="paliers" id="paliers"></div>
+        <p class="message" id="paliers-message" role="alert"></p>
+      </div>
+      <div class="panneau revele partage">
+        <h2>Fais connaître SparnaCraft</h2>
+        <p class="sous">Partage le serveur sur les forums Minecraft, Reddit ou ton Discord : copie ce message ou adapte-le.</p>
+        <textarea id="message-partage" rows="5" readonly>🌍⚙️ SparnaCraft, serveur Minecraft survie moddé (Create, Aeronautics, économie, factions)
+Un launcher officiel qui installe tout pour toi : mods, skins, capes.
+Ton pseudo est protégé par un compte, et tu ajoutes tes amis depuis le launcher.
+Rejoins-nous : {adresse}</textarea>
+        <button class="bouton" type="button" id="copier-partage">Copier le message</button>
+      </div>
+    </section>
+
+    <!-- ───────────── Boutique ───────────── -->
+    <section id="page-boutique" class="page">
+      <div class="entete-page">
+        <p class="sur-titre">BOUTIQUE</p>
+        <h1 class="titre-page">La boutique SparnaCraft</h1>
+        <p class="sous">Le Club, les grades et les bundles exclusifs pour te démarquer et faire vivre le serveur, et la loterie pour tout gagner en jouant.</p>
+      </div>
+      <!-- les offres en euros (soutenir.js) : le Club, les grades, les bundles ; la suite après la loterie -->
+      <div id="soutenir-contenu" class="soutenir"></div>
+      <div class="legende-raretes revele" id="legende-raretes"></div>
+      <div class="boutique-bloc loterie revele" id="bloc-loterie">
+        <div class="vestiaire-haut">
+          <div>
+            <h2>🎰 La loterie</h2>
+            <p class="sous">Un tour gratuit chaque jour, et des tours en plus avec les clés des paliers de vote. Tu gagnes un cosmétique que tu n'as pas encore ; si tu as déjà tous ceux de la rareté tirée, des points à la place.</p>
+          </div>
+          <div class="loterie-etat" id="loterie-etat"></div>
+        </div>
+        <div class="chances" id="loterie-chances"></div>
+        <div class="roulette" aria-live="polite">
+          <div class="roulette-piste" id="roulette-piste"></div>
+          <span class="roulette-repere" aria-hidden="true"></span>
+        </div>
+        <div class="loterie-actions">
+          <button class="bouton plein grand aimant" type="button" id="lancer-loterie">Lancer la loterie</button>
+        </div>
+        <p class="message" id="loterie-message" role="alert"></p>
+      </div>
+      <a class="bq-vers-coffres revele" href="#coffres"><svg class="ico" aria-hidden="true"><use href="#i-coffre"/></svg><span><b>Tes coffres</b><small>Les coffres gagnés à la loterie s'ouvrent dans Mes coffres, depuis le menu de ton profil.</small></span><span class="bq-vers-fleche" aria-hidden="true">→</span></a>
+      <div id="soutenir-suite" class="soutenir"></div>
+      <div class="boutique-bloc revele" hidden>
+        <div class="grille-capes" id="capes-soutien"></div>
+        <div class="vestiaire-haut">
+          <div>
+            <h2>Tous les cosmétiques</h2>
+            <p class="sous">Les communs sont gratuits ; les autres s'achètent avec tes points, se gagnent aux paliers de vote, ou sont réservés aux donateurs et aux pièces uniques.</p>
+          </div>
+          <nav class="sous-onglets ligne-onglets" id="types-boutique">
+            <button type="button" data-type="cape" class="actif">Capes</button>
+            <button type="button" data-type="chapeau">Chapeaux</button>
+              <button type="button" data-type="masque">Masques</button>
+            <button type="button" data-type="ailes">Sacs à dos</button>
+          </nav>
+        </div>
+        <div class="grille-cosmetiques" id="vitrine-capes"></div>
+        <p class="note">Clique sur un cosmétique pour l'essayer et l'obtenir dans <a href="#cosmetiques">Cosmétiques</a>.</p>
+      </div>
+      <div class="boutique-bloc revele">
+        <h2>Boutique des points de vote</h2>
+        <p class="sous" id="boutique-etat">Connecte-toi sur le serveur, puis échange tes points : l'objet t'est donné en jeu.</p>
+        <div id="boutique-points" class="liste-lignes"></div>
+        <p class="message" id="boutique-message" role="alert"></p>
+      </div>
+    </section>
+
+    <!-- ───────────── Mentions légales, CGV, confidentialité (legal.js) ───────────── -->
+    <section id="page-legal" class="page">
+      <div id="legal-contenu"></div>
+    </section>
+
+    <!-- ───────────── Distributeur (ATM) ───────────── -->
+    <section id="page-distributeur" class="page">
+      <div class="entete-page">
+        <p class="sur-titre">DISTRIBUTEUR</p>
+        <h1 class="titre-page">L'ATM de SparnaCraft</h1>
+        <p class="sous">Ton porte-monnaie de crédits : prends ton bonus du jour, échange tes points de vote, puis retire l'argent directement dans ton compte en jeu.</p>
+      </div>
+      <div class="atm revele">
+        <div class="atm-machine">
+          <div class="atm-haut"><span class="atm-logo">SPARNA<b>BANK</b></span><span class="atm-voyant" id="atm-voyant" title="État de la liaison avec le serveur"></span></div>
+          <div class="atm-ecran" aria-live="polite">
+            <p class="atm-ligne petit" id="atm-bonjour">Bienvenue</p>
+            <p class="atm-solde"><span id="atm-solde">0</span> <small id="atm-monnaie">crédits</small></p>
+            <p class="atm-ligne petit" id="atm-points"></p>
+            <p class="atm-ligne" id="atm-saisie">Choisis un montant</p>
+          </div>
+          <div class="atm-montants" id="atm-montants"></div>
+          <div class="atm-clavier" id="atm-clavier"></div>
+          <div class="atm-fente" aria-hidden="true"><span></span></div>
+          <p class="message" id="atm-message" role="alert"></p>
+        </div>
+        <div class="atm-cotes">
+          <div class="boutique-bloc">
+            <h2>🎁 Bonus du jour</h2>
+            <p class="sous" id="atm-bonus-texte">Des crédits offerts chaque jour.</p>
+            <button class="bouton plein" type="button" id="atm-bonus">Prendre mon bonus</button>
+          </div>
+          <div class="boutique-bloc">
+            <h2>🔁 Échanger des points</h2>
+            <p class="sous" id="atm-taux">1 point de vote = 10 crédits.</p>
+            <div class="atm-echange">
+              <input type="number" id="atm-points-echange" min="1" value="1" aria-label="Points à échanger">
+              <button class="bouton" type="button" id="atm-convertir">Échanger</button>
+            </div>
+          </div>
+          <div class="boutique-bloc">
+            <h2>🧾 Derniers mouvements</h2>
+            <ul class="atm-historique" id="atm-historique"></ul>
+          </div>
+        </div>
+      </div>
+      <p class="note" id="atm-note"></p>
+    </section>
+
+    <!-- ───────────── Connexion / inscription ───────────── -->    <section id="page-connexion" class="page">
+      <div class="carte-auth revele">
+        <img src="/logo.png" alt="" class="auth-logo">
+        <h1>Connexion</h1>
+        <p class="sous">Le même compte que dans le launcher.</p>
+        <div class="fournisseurs" data-fournisseurs></div>
+        <div class="separateur"><span>ou avec ton pseudo</span></div>
+        <form id="form-connexion" autocomplete="on">
+          <label>Pseudo<input name="pseudo" autocomplete="username" required maxlength="16"></label>
+          <label>Mot de passe<input name="mdp" type="password" autocomplete="current-password" required></label>
+          <p class="message" role="alert"></p>
+          <button class="bouton plein" type="submit">Se connecter</button>
+        </form>
+        <p class="bas">Pas encore de compte ? <a href="#inscription">Créer un compte</a></p>
+      </div>
+    </section>
+
+    <section id="page-inscription" class="page">
+      <div class="carte-auth revele">
+        <img src="/logo.png" alt="" class="auth-logo">
+        <h1>Créer un compte</h1>
+        <p class="sous">Ton pseudo en jeu, protégé : personne d'autre ne pourra le prendre.</p>
+        <div class="fournisseurs" data-fournisseurs></div>
+        <div class="separateur"><span>ou avec un mot de passe</span></div>
+        <form id="form-inscription" autocomplete="on">
+          <label>Pseudo<input name="pseudo" autocomplete="username" required minlength="3" maxlength="16" pattern="[A-Za-z0-9_]{3,16}"></label>
+          <label>Mot de passe<input name="mdp" type="password" autocomplete="new-password" required minlength="6"></label>
+          <label>Confirme le mot de passe<input name="mdp2" type="password" autocomplete="new-password" required minlength="6"></label>
+          <label>Parrainé par un joueur ? <small>(facultatif : son pseudo)</small><input name="parrain" autocomplete="off" maxlength="16" pattern="[A-Za-z0-9_]{3,16}" placeholder="Pseudo de ton parrain"></label>
+          <p class="message" role="alert"></p>
+          <button class="bouton plein" type="submit">Créer mon compte</button>
+        </form>
+        <p class="bas">Déjà un compte ? <a href="#connexion">Se connecter</a></p>
+      </div>
+    </section>
+
+    <!-- fin d'une connexion Google & co lancée depuis le launcher -->
+    <section id="page-launcher" class="page">
+      <div class="carte-auth revele">
+        <img src="/logo.png" alt="" class="auth-logo">
+        <h1 id="launcher-titre">C'est bon !</h1>
+        <p class="sous" id="launcher-texte">Tu peux fermer cette page et retourner dans le launcher.</p>
+      </div>
+    </section>
+
+    <!-- ───────────── Panneau d'administration de l'équipe (admin et staff, avec un code) ───────────── -->
+    <section id="page-panneau" class="page">
+      <div class="entete-page">
+        <p class="sur-titre">ÉQUIPE</p>
+        <h1 class="titre-page">Panneau d'administration</h1>
+        <p class="intro-page">L'économie du serveur, les joueurs, les cosmétiques et l'équipe. Toutes les actions sont notées dans le journal.</p>
+      </div>
+      <div id="panneau-contenu"></div>
+    </section>
+
+    <!-- ───────────── Admin (pas dans le menu : #admin) ───────────── -->
+    <section id="page-admin" class="page">
+      <div class="entete-page">
+        <p class="sur-titre">ADMIN</p>
+        <h1 class="titre-page">Comptes joueurs</h1>
+      </div>
+      <div class="panneau admin">
+        <form id="form-admin-cle" class="admin-cle">
+          <label>Clé d'administration<input name="cle" type="password" autocomplete="off" required></label>
+          <button class="bouton plein" type="submit">Ouvrir</button>
+        </form>
+        <div id="admin-contenu" hidden>
+          <div class="admin-outils">
+            <input id="admin-recherche" type="search" placeholder="Chercher un pseudo ou un e-mail">
+            <button class="bouton petit" type="button" id="admin-fermer">Fermer l'espace admin</button>
+          </div>
+          <p class="admin-note">Les mots de passe ne sont jamais gardés en clair, même ici : « Nouveau mot de passe » en crée un provisoire à donner au joueur, qui pourra le changer dans Paramètres.</p>
+          <div class="admin-table"><table>
+            <thead><tr><th>Pseudo</th><th>E-mail</th><th>Connexion</th><th>Inscription</th><th>Dernière connexion</th><th></th></tr></thead>
+            <tbody id="admin-lignes"></tbody>
+          </table></div>
+          <h2 class="admin-titre">Articles</h2>
+          <form id="admin-article" class="admin-article">
+            <input type="hidden" name="id">
+            <label>Titre<input name="titre" maxlength="120" required></label>
+            <div class="admin-article-ligne">
+              <label>Catégorie<select name="categorie"><option value="annonce">Annonce</option><option value="mise-a-jour">Mise à jour</option><option value="evenement">Événement</option><option value="guide">Guide</option><option value="communaute">Communauté</option></select></label>
+              <label class="case"><input type="checkbox" name="epingle"> Épinglé en haut</label>
+              <label class="case"><input type="checkbox" name="brouillon"> Brouillon (caché)</label>
+            </div>
+            <label>Résumé (facultatif)<input name="resume" maxlength="300"></label>
+            <label>Texte (une ligne vide = nouveau paragraphe, « ## » = intertitre, « - » = liste)<textarea name="texte" rows="8" required></textarea></label>
+            <div class="admin-article-ligne"><button class="bouton" type="submit">Publier</button><button class="bouton secondaire" type="reset">Nouveau</button></div>
+          </form>
+          <div id="admin-articles" class="admin-articles"></div>
+        </div>
+        <p class="message" id="admin-message" role="alert"></p>
+      </div>
+    </section>
+
+    <!-- ───────────── Mon compte : Succès et parrainage ───────────── -->
+    <!-- ───────────── Mes coffres (progression.js) ───────────── -->
+    <section id="page-coffres" class="page" data-protegee>
+      <div class="entete-page">
+        <p class="sur-titre">MON PROFIL</p>
+        <h1 class="titre-page">Mes coffres</h1>
+        <p class="sous">Les coffres gagnés à la loterie, avec les succès, les grades, le Club et les bundles. Déverrouille-en un, attends qu'il s'ouvre, puis force sa serrure.</p>
+      </div>
+      <div class="boutique-bloc coffres-bloc revele" id="bloc-coffres">
+        <div class="vestiaire-haut">
+          <div>
+            <h2>🔐 Tes coffres</h2>
+            <p class="sous">La loterie donne des coffres de 5 raretés. Déverrouille-en un : il s'ouvre avec le temps, et plus il est rare, plus c'est long. Un seul à la fois, 4 emplacements.</p>
+          </div>
+          <div class="coffres-durees" id="coffres-durees"></div>
+        </div>
+        <div class="coffres" id="coffres-liste"></div>
+        <p class="message" id="coffres-message" role="alert"></p>
+      </div>
+      <div class="boutique-bloc galerie-bloc revele">
+        <div class="vestiaire-haut"><div><h2>Les 5 coffres</h2><p class="sous">Du coffre de chêne au coffre d'obsidienne : ce qu'il y a dedans, le temps qu'il met à s'ouvrir et comment l'obtenir. Passe la souris dessus pour l'entrouvrir.</p></div></div>
+        <div class="coffres-galerie" id="coffres-galerie"></div>
+      </div>
+    </section>
+
+    <section id="page-succes" class="page" data-protegee>
+      <div class="entete-page">
+        <p class="sur-titre">MON COMPTE</p>
+        <h1 class="titre-page">Succès</h1>
+        <p class="sous">Joue, vote, collectionne, invite tes amis : chaque succès rapporte des jetons, et les plus durs des coffres.</p>
+      </div>
+      <nav class="sous-onglets ligne-onglets succes-onglets" id="succes-onglets">
+        <button type="button" data-onglet="succes" class="actif">Succès</button>
+        <button type="button" data-onglet="secrets" class="onglet-chasse">Chasse aux secrets</button>
+        <button type="button" data-onglet="parrainage">Parrainage</button>
+      </nav>
+      <div id="succes-contenu"></div>
+      <div id="parrainage-contenu" hidden></div>
+    </section>
+
+    <!-- ───────────── Mon compte : Skin ───────────── -->
+    <section id="page-skin" class="page" data-protegee>
+      <div class="entete-page">
+        <p class="sur-titre">MON COMPTE</p>
+        <h1 class="titre-page">Skin</h1>
+      </div>
+      <div class="grille-2">
+        <div class="panneau studio-panneau revele" id="studio-skin" aria-label="Ton personnage en 3D"></div>
+        <form class="panneau revele" id="form-skin" style="--d: 0.1s">
+          <h2>Changer de skin</h2>
+          <p class="note" id="sans-skin" hidden>Tu n'as pas encore de skin sur ce compte : tu vois Steve. Choisis un PNG ci-dessous et clique sur « Appliquer le skin » (ou change-le dans l'onglet Skin du launcher, connecté à ce compte).</p>
+          <p class="sous">Une image PNG de 64 × 64 pixels. Il apparaît en jeu à ta prochaine partie.</p>
+          <label class="fichier">
+            <input type="file" name="fichier" accept="image/png">
+            <span>Choisir un fichier…</span>
+          </label>
+          <div class="modeles">
+            <label><input type="radio" name="modele" value="classique" checked> Classique (Steve)</label>
+            <label><input type="radio" name="modele" value="fin"> Fin (Alex)</label>
+          </div>
+          <p class="message" role="alert"></p>
+          <div class="rangee">
+            <button class="bouton plein" type="submit">Appliquer le skin</button>
+            <button class="bouton secondaire" type="button" id="retirer-skin">Revenir à Steve</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ───────────── Mon compte : Cosmétiques ───────────── -->
+    <section id="page-cosmetiques" class="page" data-protegee>
+      <div class="entete-page">
+        <p class="sur-titre">MON COMPTE</p>
+        <h1 class="titre-page">Cosmétiques</h1>
+        <p class="sous">Clique sur un cosmétique pour l'essayer sur ton personnage, puis porte-le : il se voit en jeu à ta prochaine partie, sans aucun mod.</p>
+      </div>
+      <div class="vestiaire">
+        <div class="vestiaire-gauche" id="vestiaire-gauche">
+          <div class="panneau studio-panneau revele" id="studio-cosmetiques"></div>
+          <div class="fiche-cosmetique" id="fiche-cosmetique" hidden></div>
+          <p class="message" role="alert"></p>
+        </div>
+        <div class="panneau revele" id="panneau-capes" style="--d: 0.1s">
+          <div class="vestiaire-haut">
+            <nav class="sous-onglets ligne-onglets" id="types-cosmetiques">
+              <button type="button" data-type="cape" class="actif">Capes</button>
+              <button type="button" data-type="chapeau">Chapeaux</button>
+              <button type="button" data-type="masque">Masques</button>
+              <button type="button" data-type="ailes">Sacs à dos</button>
+            </nav>
+            <span class="mes-points" id="cos-points"></span>
+          </div>
+          <!-- trier les cosmétiques : une seule ligne (recherche, genre, rareté, ordre) -->
+          <div class="tri-cosmetiques">
+            <label class="tri-recherche"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" id="cos-recherche" placeholder="Chercher (même « spiderman »)…" autocomplete="off" /></label>
+            <div class="tri-menu" id="menu-genre"></div>
+            <div class="tri-menu" id="menu-rarete"></div>
+            <div class="tri-menu" id="menu-ordre"></div>          </div>
+          <p class="tri-compte" id="cos-compte"></p>
+          <div class="grille-cosmetiques" id="mes-capes"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────── Mon compte : Profil ───────────── -->
+    <section id="page-troc" class="page" data-protegee>
+      <div class="entete-page troc-entete">
+        <div>
+          <p class="sur-titre">MON COMPTE</p>
+          <h1 class="titre-page">Troc</h1>
+          <p class="sous">Échange tes cosmétiques avec les autres joueurs. Ajoute des jetons pour équilibrer : chaque cosmétique reçu coûte une petite taxe, plus forte quand il est rare.</p>
+        </div>
+        <div class="solde-jetons revele"><svg class="jeton grand"><use href="#i-jeton"/></svg><div><b id="troc-jetons">0</b><small>jetons</small></div></div>
+      </div>
+
+      <div class="panneau troc-nouveau revele">
+        <div class="troc-cherche">
+          <h2><svg class="ico"><use href="#i-troc"/></svg>Nouvel échange</h2>
+          <form id="troc-form-joueur" class="troc-joueur">
+            <input type="text" id="troc-pseudo" placeholder="Pseudo du joueur" maxlength="16" autocomplete="off" list="troc-amis" aria-label="Pseudo du joueur">
+            <datalist id="troc-amis"></datalist>
+            <button type="submit" class="bouton petit">Choisir</button>
+          </form>
+        </div>
+        <div class="troc-table" id="troc-table" hidden>
+          <div class="troc-cote">
+            <h3>Tu donnes</h3>
+            <div class="grille-cosmetiques petite" id="troc-mes-objets"></div>
+            <label class="troc-jetons-champ"><svg class="jeton"><use href="#i-jeton"/></svg><input type="number" id="troc-jetons-donnes" min="0" value="0"> <span>jetons offerts</span></label>
+          </div>
+          <div class="troc-milieu" aria-hidden="true"><svg><use href="#i-troc"/></svg></div>
+          <div class="troc-cote">
+            <h3>Tu reçois de <span id="troc-nom-autre"></span></h3>
+            <div class="grille-cosmetiques petite" id="troc-ses-objets"></div>
+            <label class="troc-jetons-champ"><svg class="jeton"><use href="#i-jeton"/></svg><input type="number" id="troc-jetons-demandes" min="0" value="0"> <span>jetons demandés</span></label>
+          </div>
+          <div class="troc-bilan" id="troc-bilan"></div>
+          <div class="troc-envoi">
+            <input type="text" id="troc-mot" maxlength="140" placeholder="Un petit mot (facultatif)" aria-label="Message">
+            <button type="button" class="bouton" id="troc-proposer">Proposer l'échange</button>
+          </div>
+        </div>
+        <p class="message" id="troc-message" role="alert"></p>
+      </div>
+
+      <div class="troc-bas">
+        <div class="panneau revele" style="--d: 0.1s">
+          <nav class="sous-onglets ligne-onglets" id="troc-onglets">
+            <button type="button" data-liste="recues" class="actif">Reçues</button>
+            <button type="button" data-liste="envoyees">Envoyées</button>
+            <button type="button" data-liste="historique">Historique</button>
+          </nav>
+          <div class="troc-offres" id="troc-offres"></div>
+        </div>
+        <div class="panneau troc-taxe revele" style="--d: 0.2s">
+          <h2>La taxe du troc</h2>
+          <p class="sous">Payée en jetons par celui qui reçoit le cosmétique, quand l'échange se fait.</p>
+          <ul id="troc-taxes"></ul>
+          <p class="sous petit">Les cosmétiques gratuits et ceux de l'équipe ne s'échangent pas. Une offre expire au bout de 7 jours.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="page-profil" class="page" data-protegee>
+      <div class="profil-entete revele">
+        <canvas id="tete-profil" width="8" height="8" aria-hidden="true"></canvas>
+        <div>
+          <p class="sur-titre">MON PROFIL</p>
+          <h1 class="titre-page" id="profil-pseudo">—</h1>
+          <p class="sous" id="profil-depuis"></p>
+        </div>
+      </div>
+      <div class="stats" id="stats"></div>
+    </section>
+
+    <!-- ───────────── Mon compte : Paramètres ───────────── -->
+    <section id="page-parametres" class="page" data-protegee>
+      <div class="entete-page">
+        <p class="sur-titre">MON COMPTE</p>
+        <h1 class="titre-page">Paramètres</h1>
+      </div>
+      <div class="parametres">
+        <nav class="sous-onglets" id="sous-onglets">
+          <button type="button" data-onglet="general" class="actif">Général</button>
+          <button type="button" data-onglet="comptes">Comptes</button>
+        </nav>
+        <div class="onglet-param" data-param="general">
+          <div class="panneau revele">
+            <h2>Mon compte</h2>
+            <dl class="infos">
+              <dt>Pseudo</dt><dd id="param-pseudo">—</dd>
+              <dt>E-mail</dt><dd id="param-email">—</dd>
+              <dt>Membre depuis</dt><dd id="param-depuis">—</dd>
+            </dl>
+          </div>
+          <div class="panneau revele" style="--d: 0.1s">
+            <h2>Animations du site</h2>
+            <label class="interrupteur"><input type="checkbox" id="param-animations"> <span>Réduire les animations</span></label>
+          </div>
+        </div>
+        <div class="onglet-param" data-param="comptes" hidden>
+          <form class="panneau" id="form-mdp" autocomplete="on">
+            <h2 id="mdp-titre">Mot de passe</h2>
+            <p class="sous" id="mdp-aide">C'est le mot de passe à utiliser dans le launcher.</p>
+            <label id="mdp-ancien">Mot de passe actuel<input name="ancien" type="password" autocomplete="current-password"></label>
+            <label>Nouveau mot de passe<input name="nouveau" type="password" autocomplete="new-password" required minlength="6"></label>
+            <p class="message" role="alert"></p>
+            <button class="bouton plein" type="submit">Enregistrer le mot de passe</button>
+          </form>
+          <div class="panneau" id="panneau-liens">
+            <h2>Comptes liés</h2>
+            <p class="sous">Connecte-toi au site en un clic avec un de ces comptes.</p>
+            <div id="liste-liens" class="liste-lignes"></div>
+            <p class="message" role="alert"></p>
+          </div>
+          <div class="panneau" id="panneau-sessions">
+            <h2>Déconnexion</h2>
+            <p class="sous">« Partout » ferme aussi tes sessions sur les autres navigateurs et dans le launcher : il faudra t'y reconnecter.</p>
+            <div class="rangee">
+              <button class="bouton secondaire" type="button" id="deconnexion-ici">Se déconnecter</button>
+              <button class="bouton secondaire" type="button" id="deconnexion-partout">Se déconnecter partout</button>
+            </div>
+            <p class="message" role="alert"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="pied">
+    <div class="pied-marque"><img src="/logo.png" alt="" width="28" height="28"> SPARNACRAFT</div>
+    <nav>
+      <a href="#wiki">Wiki</a><a href="#articles">Actus</a><a href="#top">Top</a><a href="#joueurs">Joueurs</a><a href="#reglement">Règlement</a><a href="#voter">Voter</a><a href="#boutique">Boutique</a><a href="#telecharger">Télécharger</a>
+      <a id="lien-discord" data-discord href="https://discord.gg/WKBTk4XkdG" target="_blank" rel="noopener">Discord</a>
+    </nav>
+    <p>SparnaCraft · serveur Minecraft non officiel, sans lien avec Mojang ou Microsoft.</p>
+    <p class="pied-legal"><a href="#legal?p=mentions">Mentions légales</a> · <a href="#legal?p=cgv">CGV</a> · <a href="#legal?p=confidentialite">Données personnelles et cookies</a></p>
+  </footer>
+  <script src="/icones.js"></script>
+  <script src="/personnage3d.js"></script>
+  <script src="/wiki3d.js"></script>
+  <script src="/wiki-modeles.js"></script>
+  <script src="/wiki-sprites.js"></script>
+  <script src="/wiki-objets.js"></script>
+  <script src="/wiki-objets-2.js"></script>
+  <script src="/wiki-encyclo.js"></script>
+  <script src="/app.js"></script>
+  <script src="/communaute.js"></script>
+  <script src="/economie.js"></script>
+  <script src="/market.js"></script>
+  <script src="/soutenir.js"></script>
+  <script src="/legal.js"></script>
+  <script src="/coffres3d.js"></script>
+  <script src="/armure3d.js"></script>
+  <script src="/progression.js"></script>
+  <script src="/secrets.js"></script>
+  <script src="/guide-launcher.js"></script>
+  <script src="/tuto-launcher.js"></script>
+  <script src="/articles3d.js"></script>
+  <script src="/demarrer.js"></script>
+  <script src="/wiki-economie.js"></script>
+  <script src="/panneau.js"></script>
+  <script src="/support.js"></script>
+</body>
+</html>

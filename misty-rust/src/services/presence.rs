@@ -33,7 +33,8 @@ pub fn demarrer(rt: &tokio::runtime::Handle) {
     });
 }
 
-/// Joueurs Mistly en ligne en ce moment, et combien sont en jeu (le compteur du site).
+/// Joueurs SparnaCraft en ligne en ce moment, et combien sont en jeu (le compteur du site).
+#[allow(dead_code)]
 pub async fn en_ligne() -> anyhow::Result<(u64, u64)> {
     anyhow::bail!("compteur de joueurs désactivé");
     #[allow(unreachable_code)]

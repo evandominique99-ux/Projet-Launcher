@@ -2,7 +2,7 @@
 //! comportement, ressources, dépannage.
 
 use super::{dialogs, lancer, modele, App};
-use crate::services::{account, app_info, client, discord, loc, paths, pseudos, settings, shortcut, storage, system_info};
+use crate::services::{account, app_info, client, compte_serveur, discord, loc, paths, pseudos, settings, shortcut, storage, system_info};
 use crate::{LangItem, PseudoRow, SettingResult, SettingsState, StorageRow};
 use slint::ComponentHandle;
 use std::path::Path;
@@ -21,14 +21,14 @@ fn s(app: &App) -> SettingsState<'_> {
 
 /// Catégories des options (dans l'ordre de SettingsState.section) : titre et sous-titre.
 const CATEGORIES: [&str; 9] = [
-    "Param_Apparence", "Param_Langue", "Param_Microsoft", "Param_HorsLigne", "Param_Memoire",
+    "Param_Apparence", "Param_Langue", "Param_Comptes", "Param_HorsLigne", "Param_Memoire",
     "Param_Comportement", "Param_Ressources", "Param_Depannage", "Param_Barre",
 ];
 
 /// Réglages trouvables par la recherche : clé du titre (sa description est « clé_Texte ») et catégorie.
-const REGLAGES: [(&str, i32); 19] = [
+const REGLAGES: [(&str, i32); 20] = [
     ("Param_Theme", 0), ("Param_Saison", 0), ("Param_FondFlou", 0),
-    ("Param_Microsoft_Titre", 2), ("Param_Memoire_Titre", 4),
+    ("Param_Mode_Titre", 2), ("Param_Serveur_Titre", 2), ("Param_Memoire_Titre", 4),
     ("Param_Raccourci", 5), ("Param_Partage", 5), ("Param_Discord", 5), ("Param_Console", 5), ("Param_Telemetrie", 5),
     ("Param_Stockage", 6), ("Param_Dossier", 6), ("Param_Telechargements", 6),
     ("Param_Cache", 7), ("Param_Journaux", 7), ("Param_Debug", 7), ("Param_MiseAJour", 7), ("Param_PreRelease", 7), ("Param_MistyClient", 7),
@@ -55,6 +55,10 @@ fn chercher(recherche: &str) -> Vec<SettingResult> {
     let mut resultats = Vec::new();
     // les catégories elles-mêmes (Langue, Comptes hors ligne… n'ont pas de réglage titré)
     for (i, cle) in CATEGORIES.iter().enumerate() {
+        // la langue n'est plus proposée (launcher en français)
+        if *cle == "Param_Langue" {
+            continue;
+        }
         let (titre, sous) = (loc::t(cle), texte_ou_vide(&format!("{cle}_Sous")));
         if simplifier(&titre).contains(&r) || simplifier(&sous).contains(&r) {
             resultats.push(SettingResult { title: titre.into(), category: sous.into(), section: i as i32 });
@@ -169,6 +173,48 @@ pub fn installer(app: &Rc<App>) {
         });
     });
 
+    // Compte serveur (pseudo + mot de passe)
+    let a = app.clone();
+    st.on_srv_login(move || {
+        let a = a.clone();
+        lancer(async move { connexion_serveur(&a, false).await });
+    });
+    let a = app.clone();
+    st.on_srv_register(move || {
+        let a = a.clone();
+        lancer(async move { connexion_serveur(&a, true).await });
+    });
+    let a = app.clone();
+    st.on_srv_switch(move |uuid| {
+        compte_serveur::utiliser(&uuid);
+        if account::session().is_some() {
+            account::deconnecter();
+        }
+        super::home::session_changee(&a);
+    });
+    let a = app.clone();
+    st.on_srv_forget(move |uuid| {
+        let a = a.clone();
+        lancer(async move {
+            let pseudo = compte_serveur::comptes().into_iter().find(|c| c.uuid == uuid.as_str()).map(|c| c.pseudo).unwrap_or_default();
+            let ok = dialogs::confirmer(
+                &a,
+                &loc::t("Compte_Oublier"),
+                &loc::tf("Compte_Oublier_Texte", &[&pseudo]),
+                Some(&loc::t("Commun_Supprimer")),
+                None,
+                true,
+            )
+            .await;
+            if ok {
+                if let Some((jeton, client_token)) = compte_serveur::oublier(&uuid) {
+                    let _ = a.rt.spawn(compte_serveur::revoquer(jeton, client_token));
+                }
+                super::home::session_changee(&a);
+            }
+        });
+    });
+
     // Raccourci
     let a = app.clone();
     st.on_shortcut_toggled(move |actif| {
@@ -255,6 +301,12 @@ pub fn installer(app: &Rc<App>) {
         discord::reappliquer();
     });
     st.on_console_auto_toggled(|actif| settings::set_bool(settings::CONSOLE, actif));
+    let a = app.clone();
+    st.on_auto_update_toggled(move |actif| {
+        settings::set_bool(settings::MAJ_AUTO, actif);
+        // choisi dans les options : la petite fenêtre de proposition ne revient plus
+        a.ui.global::<crate::AppState>().set_update_offer(false);
+    });
     st.on_share_game_data_toggled(|actif| settings::set_bool(settings::PARTAGE, actif));
     st.on_misty_client_toggled(|actif| settings::set_bool(settings::MISTY_CLIENT, actif));
     st.on_prerelease_toggled(|actif| {
@@ -395,7 +447,7 @@ fn calculer_depannage(app: &Rc<App>) {
 fn infos_debug() -> String {
     let theme = ["brume", "nuit", "systeme"].get(settings::theme() as usize).copied().unwrap_or("?");
     [
-        format!("Mistly {}", app_info::VERSION),
+        format!("SparnaCraft {}", app_info::VERSION),
         system_info::version_windows(),
         format!("RAM : {} Mo (allouee au jeu : {} Mo)", system_info::ram_totale_mo(), settings::ram_mo()),
         format!("Langue : {}", loc::code()),
@@ -435,7 +487,8 @@ pub fn rafraichir(app: &Rc<App>) {
     st.set_rich(discord::active());
     st.set_downloads(settings::telechargements() as f32);
     st.set_seasonal(settings::get_bool(settings::SAISON, true));
-    st.set_console_auto(settings::get_bool(settings::CONSOLE, true));
+    st.set_console_auto(settings::get_bool(settings::CONSOLE, false));
+    st.set_auto_update(settings::get(settings::MAJ_AUTO) == "true");
     st.set_share_game_data(crate::services::partage::active());
     st.set_misty_client_available(client::disponible());
     st.set_misty_client_mc(client::versions_texte().into());
@@ -514,10 +567,72 @@ pub fn maj_microsoft(app: &App) {
         .map(|c| crate::MsCompte { pseudo: c.pseudo.into(), uuid: c.uuid.into(), active: c.actif })
         .collect();
     st.set_ms_accounts(modele(comptes));
+    maj_serveur(app);
 }
 
 pub fn occupe_microsoft(app: &App, occupe: bool) {
     s(app).set_ms_busy(occupe);
+}
+
+// ───────────────────────── Compte serveur ─────────────────────────
+
+/// Carte « Compte serveur » : comptes connus et compte qui joue.
+fn maj_serveur(app: &App) {
+    let st = s(app);
+    let comptes = compte_serveur::comptes();
+    let texte = if !compte_serveur::configure() {
+        loc::t("Serveur_NonConfigure")
+    } else {
+        match comptes.iter().find(|c| c.actif) {
+            Some(c) => loc::tf("Compte_Connecte", &[&c.pseudo]),
+            None => loc::t("Param_Serveur_Texte"),
+        }
+    };
+    st.set_srv_state(texte.into());
+    let lignes: Vec<crate::MsCompte> =
+        comptes.into_iter().map(|c| crate::MsCompte { pseudo: c.pseudo.into(), uuid: c.uuid.into(), active: c.actif }).collect();
+    st.set_srv_accounts(modele(lignes));
+}
+
+/// Connexion (ou création du compte puis connexion) avec le pseudo et le mot de passe saisis.
+/// Le mot de passe n'est jamais enregistré : le champ est vidé dès la réponse du serveur.
+async fn connexion_serveur(app: &Rc<App>, inscription: bool) {
+    let st = s(app);
+    if st.get_srv_busy() {
+        return;
+    }
+    let pseudo = st.get_srv_pseudo().trim().to_string();
+    let mot_de_passe = st.get_srv_password().to_string();
+    if pseudo.is_empty() || mot_de_passe.is_empty() {
+        dialogs::erreur(app, &loc::t("Serveur_ConnexionImpossible"), &loc::t("Serveur_ChampsVides")).await;
+        return;
+    }
+    st.set_srv_busy(true);
+    let resultat = app
+        .bg(async move {
+            if inscription {
+                compte_serveur::inscription(&pseudo, &mot_de_passe, "").await
+            } else {
+                compte_serveur::connexion(&pseudo, &mot_de_passe).await
+            }
+        })
+        .await;
+    st.set_srv_password("".into());
+    st.set_srv_busy(false);
+    match resultat {
+        Ok(_) => {
+            st.set_srv_pseudo("".into());
+            // le compte serveur joue : la session Microsoft se ferme (le compte reste enregistré)
+            if account::session().is_some() {
+                account::deconnecter();
+            }
+            super::home::session_changee(app);
+            super::home::proposer_site(app).await;
+            return;
+        }
+        Err(e) => dialogs::erreur(app, &loc::t("Serveur_ConnexionImpossible"), &format!("{e:#}")).await,
+    }
+    super::home::session_changee(app);
 }
 
 // ───────────────────────── RAM ─────────────────────────
@@ -704,7 +819,7 @@ async fn tout_supprimer(app: &Rc<App>) {
 // ───────────────────────── Barre latérale ─────────────────────────
 
 /// Onglets de la barre latérale qu'on peut masquer (Accueil et Options restent toujours).
-const ONGLETS: &[&str] = &["skin", "profils", "notes", "packs", "amis", "dossier"];
+const ONGLETS: &[&str] = &["skin", "profils", "packs", "amis", "dossier", "logs"];
 
 /// Onglets masqués, lus dans data.txt ("skin,notes").
 fn onglets_masques() -> Vec<String> {
@@ -722,6 +837,7 @@ pub fn appliquer_barre(app: &App) {
     etat.set_nav_packs(visible("packs"));
     etat.set_nav_amis(visible("amis"));
     etat.set_nav_dossier(visible("dossier"));
+    etat.set_nav_logs(visible("logs"));
 }
 
 fn basculer_onglet(app: &App, onglet: &str, visible: bool) {

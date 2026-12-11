@@ -6,3 +6,8 @@ publish/
 *.user
 # Clé API CurseForge : privée (voir misty-rust/build.rs)
 curseforge.key
+# Serveur d'authentification : comptes, jetons et clé privée (jamais dans le dépôt)
+serveur-auth/donnees/
+
+# script propre à ce PC (chemins hors du coffre Obsidian)
+/local.ps1

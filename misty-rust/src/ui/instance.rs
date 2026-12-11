@@ -756,7 +756,7 @@ async fn changer_icone(app: &Rc<App>) {
     }
 }
 
-/// Exporte le profil en modpack .mrpack, avec Misty Client si sa case est cochée.
+/// Exporte le profil en modpack .mrpack, avec SparnaCraft Client si sa case est cochée.
 async fn exporter(app: &Rc<App>) {
     let Some(i) = instance(app) else { return };
     let nom_fichier: String = i.nom.chars().map(|c| if c.is_alphanumeric() || c == ' ' || c == '-' || c == '_' { c } else { '_' }).collect();
@@ -766,7 +766,7 @@ async fn exporter(app: &Rc<App>) {
     };
     let avec_misty = client::voulu(&i);
     s(app).set_status(loc::t("Export_EnCours").into());
-    // le jar de Mistly Client part avec le pack : téléchargé s'il ne l'est pas encore
+    // le jar de SparnaCraft Client part avec le pack : téléchargé s'il ne l'est pas encore
     if avec_misty && client::compatible(&i.version_mc, &i.loader) {
         let mc = i.version_mc.clone();
         let _ = app.bg(async move { client::telecharger(&mc).await }).await;

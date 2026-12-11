@@ -18,6 +18,7 @@ import { ScrollView, Palette } from "std-widgets.slint";
 import { Paysage } from "scene.slint";
 import { VersionPicker } from "versions.slint";
 import { ConsoleOverlay, ConsoleState, LogLine, LogPane } from "console.slint";
+import { MenuPerf } from "perf.slint";
 
 export { ConsoleState, LogLine, LogPane }
 export { Theme, Tr, Assets, Bulle, AppState, DialogState, HomeState, ProfilesState, InstanceState, BrowserState, SettingsState, ChangelogState, PacksState, EditorState, SkinState, FriendsState }
@@ -79,8 +80,17 @@ component ColonneProfils inherits Rectangle {
             border-color: tuile.choisi ? Theme.accent : zone.has-hover ? Theme.accent.with-alpha(0.5) : Theme.glass-border;
             clip: true;
             animate border-color { duration: Theme.fast; }
-            // jeu rapide : le nuage ; profil : son icône, sinon l'image de sa version
-            if i == 0 || !p.has-icon: Rectangle {
+            // jeu rapide : la tête du skin du joueur ; profil : son icône, sinon l'image de sa version
+            if i == 0 && HomeState.has-avatar: Image {
+                x: 6px;
+                y: 6px;
+                width: parent.width - 12px;
+                height: parent.height - 12px;
+                source: HomeState.avatar;
+                image-fit: contain;
+                image-rendering: pixelated;
+            }
+            if (i == 0 && !HomeState.has-avatar) || (i > 0 && !p.has-icon): Rectangle {
                 x: 6px;
                 y: 6px;
                 width: parent.width - 12px;
@@ -301,7 +311,8 @@ component Chargement inherits Rectangle {
     Image {
         x: (root.width - self.width) / 2;
         y: root.y0;
-        width: 40 * root.pixel;
+        // 68 × 40 : le nuage au centre, « SPARNACRAFT » dessous
+        width: 68 * root.pixel;
         height: 40 * root.pixel;
         source: AppState.loading-logo;
         image-rendering: pixelated;
@@ -340,7 +351,7 @@ component Chargement inherits Rectangle {
 }
 
 export component MainWindow inherits Window {
-    title: "Projet";
+    title: "SparnaCraft";
     // Slint ne lit pas le format .ico : on utilise la version PNG
     icon: @image-url("../assets/icone.png");
     // Taille d'origine par défaut ; la fenêtre peut ensuite être agrandie ou redimensionnée
@@ -392,6 +403,10 @@ export component MainWindow inherits Window {
         key-pressed(e) => {
             if (DialogState.visible && e.text == Key.Escape) {
                 DialogState.cancel();
+                return accept;
+            }
+            if (AppState.perf-menu && e.text == Key.Escape) {
+                AppState.perf-menu = false;
                 return accept;
             }
             if (SettingsState.open && e.text == Key.Escape) {
@@ -493,13 +508,69 @@ export component MainWindow inherits Window {
                         padding-left: 20px;
                         padding-right: 12px;
                         spacing: 18px;
-                        if !root.etroit: VerticalLayout {
-                            alignment: center;
-                            OutlinedText {
-                                text: "PROJET";
-                                font-size: 24px;
-                                thickness: 2px;
-                                depth: 3px;
+                        // le logo (roue dentée et globe, version brume ou nuit selon le thème), puis
+                        // « Aller au site » : un clic ouvre le site, déjà connecté au compte serveur
+                        if !root.etroit: HorizontalLayout {
+                            spacing: 10px;
+                            VerticalLayout {
+                                alignment: center;
+                                Image {
+                                    width: 38px;
+                                    height: 38px;
+                                    source: Theme.dark ? @image-url("../assets/logo-nuit.png") : @image-url("../assets/logo-brume.png");
+                                    image-fit: contain;
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                Text {
+                                    text: Tr.t("Barre_AllerSite");
+                                    font-size: 13px;
+                                    font-weight: 700;
+                                    color: zone-site-barre.has-hover ? Theme.accent : Theme.text-muted;
+                                    animate color { duration: Theme.fast; }
+                                    zone-site-barre := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { AppState.open-site(); }
+                                    }
+                                }
+                            }
+                            // rejoindre le Discord du serveur
+                            VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    height: 30px;
+                                    border-radius: 9px;
+                                    background: zone-discord-barre.has-hover ? #6C78F5 : #5865F2;
+                                    animate background { duration: Theme.fast; }
+                                    HorizontalLayout {
+                                        padding-left: 10px;
+                                        padding-right: 12px;
+                                        spacing: 7px;
+                                        alignment: center;
+                                        VerticalLayout {
+                                            alignment: center;
+                                            Image {
+                                                width: 16px;
+                                                height: 16px;
+                                                source: @image-url("../assets/discord-blanc.svg");
+                                            }
+                                        }
+                                        VerticalLayout {
+                                            alignment: center;
+                                            Text {
+                                                text: Tr.t("Barre_Discord");
+                                                font-size: 12px;
+                                                font-weight: 700;
+                                                color: #FFFFFF;
+                                            }
+                                        }
+                                    }
+                                    zone-discord-barre := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { AppState.open-discord(); }
+                                    }
+                                }
                             }
                         }
                         if !root.etroit: Rectangle {
@@ -528,11 +599,6 @@ export component MainWindow inherits Window {
                                 actif: AppState.nav == 1;
                                 clicked => { AppState.nav-clicked(1); }
                             }
-                            if AppState.nav-notes: OngletHaut {
-                                text: Tr.t("Onglet_Notes");
-                                actif: AppState.nav == 3;
-                                clicked => { AppState.nav-clicked(3); }
-                            }
                             if AppState.nav-packs: OngletHaut {
                                 text: Tr.t("Onglet_Packs");
                                 actif: AppState.nav == 4;
@@ -547,8 +613,8 @@ export component MainWindow inherits Window {
                         Rectangle { horizontal-stretch: 1; }
                     }
                 }
-                // console du jeu : une tuile avec son nom, comme « Help Center » sur la maquette
-                Tuile {
+                // console du jeu : une tuile avec son nom (masquable dans Options › Apparence)
+                if AppState.nav-logs: Tuile {
                     // fenêtre étroite : l'icône seule, pour que la rangée tienne
                     width: root.etroit ? root.case : mesure-console.preferred-width + 64px;
                     background: ConsoleState.open ? Theme.accent-soft : zone-console.has-hover ? Theme.panel-strong : Theme.panel;
@@ -581,6 +647,20 @@ export component MainWindow inherits Window {
                         clicked => {
                             ConsoleState.focused = -1;
                             ConsoleState.open = !ConsoleState.open;
+                        }
+                    }
+                }
+                // mode perf : allumé (éclair en couleur) ou éteint ; un clic ouvre son menu (ui/perf.slint)
+                TuileIcone {
+                    width: root.case;
+                    icon: "\u{E945}";
+                    tooltip: AppState.perf-mode ? Tr.t("Perf_Active") : Tr.t("Perf_Inactive");
+                    bulle-dessous: true;
+                    active: AppState.perf-mode || AppState.perf-menu;
+                    clicked => {
+                        AppState.perf-menu = !AppState.perf-menu;
+                        if (AppState.perf-menu) {
+                            AppState.perf-menu-ouvert();
                         }
                     }
                 }
@@ -630,7 +710,6 @@ export component MainWindow inherits Window {
                         // Le détail d'un profil et l'éditeur sont recréés à chaque ouverture (ils dépendent de ce qu'on ouvre).
                         Onglet { actif: AppState.page == 0; HomePage { } }
                         Onglet { actif: AppState.page == 1; ProfilesPage { } }
-                        Onglet { actif: AppState.page == 3; ChangelogPage { } }
                         Onglet { actif: AppState.page == 4; PacksPage { } }
                         Onglet { actif: AppState.page == 8; FriendsPage { } }
                         if AppState.page == 5: Apparition { InstancePage { } }
@@ -654,7 +733,7 @@ export component MainWindow inherits Window {
 
 
         // ═══ Écran de chargement (au lancement) ═══
-        // ═══ Premier lancement : Premium ou Hors ligne (sous l'écran de chargement, qui s'efface) ═══
+        // ═══ Écran d'entrée : Serveur ou Solo (sous l'écran de chargement, qui s'efface) ═══
         if AppState.account-choice: ChoixCompte { }
 
         Chargement { }
@@ -698,6 +777,86 @@ export component MainWindow inherits Window {
             y: root.gouttiere * 2 + 2px + root.case;
             width: parent.width - 2 * (root.gouttiere + 2px);
             height: parent.height - self.y - root.gouttiere - 2px;
+        }
+
+        // ═══ Menu du mode performance : sous le bouton éclair ; un clic à côté le referme ═══
+        if AppState.perf-menu: TouchArea {
+            clicked => { AppState.perf-menu = false; }
+        }
+        if AppState.perf-menu: MenuPerf {
+            x: parent.width - self.width - root.largeur-boutons - root.gouttiere * 2 - 2px;
+            y: root.gouttiere * 2 + root.case + 4px;
+            hauteur-max: parent.height - self.y - root.gouttiere - 2px;
+        }
+
+        // ═══ Proposition discrète : mises à jour automatiques (au-dessus de la barre du bas) ═══
+        if AppState.update-offer && AppState.ready && !AppState.account-choice && !AppState.perf-menu && !DialogState.visible && !SettingsState.open && !HomeState.picker-open: offre := Rectangle {
+            x: parent.width - self.width - root.gouttiere - 2px;
+            y: parent.height - self.height - root.case - root.gouttiere * 2 - 2px;
+            width: 360px;
+            height: contenu-offre.preferred-height;
+            border-radius: 10px;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.glass-border;
+            drop-shadow-blur: 24px;
+            drop-shadow-offset-y: 6px;
+            drop-shadow-color: Theme.shadow;
+            opacity: 0;
+            animate opacity { duration: 260ms; easing: ease-out; }
+            init => { self.opacity = 1; }
+            contenu-offre := VerticalLayout {
+                padding: 16px;
+                spacing: 10px;
+                HorizontalLayout {
+                    spacing: 12px;
+                    Rectangle {
+                        width: 32px;
+                        height: 32px;
+                        border-radius: 8px;
+                        background: Theme.accent-soft;
+                        Icon {
+                            text: "\u{E895}";
+                            font-size: 14px;
+                            color: Theme.accent;
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 2px;
+                        Text {
+                            text: Tr.t("MajAuto_Titre");
+                            font-size: 14px;
+                            font-weight: 700;
+                            color: Theme.navy;
+                            wrap: word-wrap;
+                        }
+                        Text {
+                            text: Tr.t("MajAuto_Texte");
+                            font-size: 12px;
+                            color: Theme.text-muted;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+                    MButton {
+                        text: Tr.t("MajAuto_Jamais");
+                        clicked => { AppState.update-offer-answer(2); }
+                    }
+                    MButton {
+                        text: Tr.t("MajAuto_Non");
+                        clicked => { AppState.update-offer-answer(1); }
+                    }
+                    MButton {
+                        kind: 1;
+                        text: Tr.t("MajAuto_Oui");
+                        clicked => { AppState.update-offer-answer(0); }
+                    }
+                }
+            }
         }
 
         // ═══ Mise à jour : avancement (bloque la fenêtre jusqu'au redémarrage) ═══
